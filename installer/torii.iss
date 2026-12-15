@@ -41,3 +41,5 @@ Name: "{autodesktop}\Torii"; Filename: "{app}\Torii.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\Torii.exe"; Description: "Abrir o Torii"; Flags: nowait postinstall skipifsilent
+; Update from inside the app: opens Torii again on its own
+Filename: "{app}\Torii.exe"; Flags: nowait; Check: WizardSilent

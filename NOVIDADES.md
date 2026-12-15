@@ -1,5 +1,8 @@
 # Novidades do Torii para Windows
 
+## 1.3.0
+- Atualizar agora: a nova versão baixa e instala por dentro do Torii, sem abrir o navegador, e o app abre de novo sozinho
+
 ## 1.2.2
 - Corrigido o erro "Restauração falhou" ao sincronizar com o celular
 - Backups do Google com data e hora, sem cópias repetidas do mesmo dia

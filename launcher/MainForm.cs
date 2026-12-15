@@ -191,6 +191,9 @@ internal sealed class MainForm : Form
                 case "openBackups":
                     Process.Start(new ProcessStartInfo(ServerHost.BackupDir) { UseShellExecute = true });
                     break;
+                case "installUpdate":
+                    await InstallUpdate(msg["url"]!.GetValue<string>());
+                    break;
                 case "version":
                     result = Version;
                     break;
@@ -205,6 +208,40 @@ internal sealed class MainForm : Form
         }
         var reply = JsonSerializer.Serialize(new { id, ok = error == null, result, error });
         web.CoreWebView2?.PostWebMessageAsJson(reply);
+    }
+
+    /// Downloads the new installer, then installs it without windows and opens Torii again.
+    private async Task InstallUpdate(string url)
+    {
+        if (!url.StartsWith("https://github.com/lohanlilson/Torii-Desktop/")) throw new InvalidOperationException("Endereço inválido");
+        var file = Path.Combine(Path.GetTempPath(), "Torii-Setup.exe");
+        using (var client = new HttpClient { Timeout = TimeSpan.FromMinutes(20) })
+        using (var response = await client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead))
+        {
+            response.EnsureSuccessStatusCode();
+            var total = response.Content.Headers.ContentLength ?? 0;
+            await using var input = await response.Content.ReadAsStreamAsync();
+            await using var output = File.Create(file);
+            var buffer = new byte[1 << 16];
+            long done = 0;
+            int read, lastPct = -1;
+            while ((read = await input.ReadAsync(buffer)) > 0)
+            {
+                await output.WriteAsync(buffer.AsMemory(0, read));
+                done += read;
+                var pct = total > 0 ? (int)(done * 100 / total) : 0;
+                if (pct != lastPct)
+                {
+                    lastPct = pct;
+                    web.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(new { evt = "updateProgress", pct }));
+                }
+            }
+        }
+        // Last reading goes out before Torii closes
+        if (sync.IsOn) await Task.WhenAny(sync.SyncAsync(), Task.Delay(TimeSpan.FromSeconds(20)));
+        closingSynced = true;
+        Process.Start(new ProcessStartInfo(file, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS") { UseShellExecute = true });
+        Close();
     }
 
     private async Task<object> Fetch(JsonObject msg)

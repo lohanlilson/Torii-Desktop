@@ -3,11 +3,15 @@
 type Pending = { resolve: (v: any) => void; reject: (e: Error) => void };
 const webview = (window as any).chrome?.webview;
 const pending = new Map<number, Pending>();
+const listeners = new Set<(msg: any) => void>();
+/** Events the window sends on its own (e.g. download progress). */
+export const onHostEvent = (l: (msg: any) => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 let nextId = 1;
 
 if (webview) {
   webview.addEventListener("message", (e: MessageEvent) => {
-    const msg = e.data as { id: number; ok: boolean; result?: any; error?: string };
+    const msg = e.data as { id: number; ok: boolean; result?: any; error?: string; evt?: string };
+    if (msg.evt) { listeners.forEach((l) => l(msg)); return; }
     const p = pending.get(msg.id);
     if (!p) return;
     pending.delete(msg.id);
@@ -67,3 +71,6 @@ export const files = {
   importBackup: async (): Promise<boolean> => call("importBackup"),
   openBackups: async () => call("openBackups"),
 };
+
+/** Downloads and installs a new version; Torii closes and opens again by itself. */
+export const installUpdate = (url: string) => call("installUpdate", { url });
