@@ -1,5 +1,8 @@
 # Novidades do Torii para Windows
 
+## 1.4.1
+- Novos avatares ilustrados da cultura japonesa: máscara de kitsune, maneki-neko, máscara de oni, sakura, torii sob a lua, lanterna, daruma, koi, monte Fuji, onigiri, tsuru e katana
+
 ## 1.4.0
 - Perfil na aba Você: nome e avatar. Offline fica só no computador; com a conta Google, o perfil é o mesmo no celular (dá para usar a foto do Google)
 - A conta Google agora fica junto do perfil
