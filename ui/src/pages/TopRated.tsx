@@ -40,7 +40,8 @@ export default function TopRated({ onPick }: { onPick: (title: string) => void }
     try {
       const r = await hostJson("https://graphql.anilist.co", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: QUERY, variables: { page: p, sort, country, genre, popularity: sort === "SCORE_DESC" ? 3000 : null } }),
+        // AniList returns nothing when a filter is sent as null, so only send the chosen ones
+        body: JSON.stringify({ query: QUERY, variables: Object.fromEntries(Object.entries({ page: p, sort, country, genre, popularity: sort === "SCORE_DESC" ? 3000 : null }).filter(([, v]) => v != null)) }),
       });
       const media = r.data.Page.media as any[];
       const list: Item[] = media.map((m) => {

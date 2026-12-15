@@ -1,5 +1,10 @@
 # Novidades do Torii para Windows
 
+## 1.3.2
+- Mais avaliados voltou a mostrar as obras
+- Para você agora indica obras também a partir da estante, mesmo lendo só no celular
+- Fontes e Pesquisar mostram só as fontes em português; as outras línguas ficam em "Todos os idiomas"
+
 ## 1.3.1
 - Corrigido o erro ao abrir a página de uma obra
 

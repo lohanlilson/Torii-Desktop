@@ -25,10 +25,14 @@ export default function Browse() {
   );
 }
 
-function useSources() {
+/** Portuguese first, like the phone: other languages only if asked (or if there is nothing in Portuguese). */
+const LANGS = ["pt-BR", "pt", "all"];
+const ptFirst = (list: Source[]) => { const pt = list.filter((s) => LANGS.includes(s.lang)); return pt.length ? pt : list; };
+
+function useSources(all = false) {
   const [sources, setSources] = useState<Source[] | null>(null);
   useEffect(() => { api.sources().then((d) => setSources(d.sources.nodes.filter((s) => s.id !== "0"))).catch(() => setSources([])); }, []);
-  return sources;
+  return sources == null ? null : all ? sources : ptFirst(sources);
 }
 
 /** "Cap. 152" over a result: the last chapter that source has. */
@@ -94,12 +98,20 @@ export function GlobalSearch({ initial = "" }: { initial?: string }) {
 }
 
 function Sources() {
-  const sources = useSources();
+  const [others, setOthers] = useState(false);
+  const every = useSources(true);
   const navigate = useNavigate();
-  if (sources == null) return <Spinner />;
-  if (!sources.length) return <div className="empty">Nenhuma fonte instalada. Instale na aba Extensões.</div>;
+  if (every == null) return <Spinner />;
+  if (!every.length) return <div className="empty">Nenhuma fonte instalada. Instale na aba Extensões.</div>;
+  const main = ptFirst(every);
+  const hidden = every.length - main.length;
+  const sources = others ? every : main;
   return (
     <div>
+      {hidden ? <div className="row" style={{ marginBottom: 8 }}>
+        <button className={"chip" + (!others ? " on" : "")} onClick={() => setOthers(false)}>Português</button>
+        <button className={"chip" + (others ? " on" : "")} onClick={() => setOthers(true)}>Todos os idiomas ({every.length})</button>
+      </div> : null}
       {sources.map((s) => (
         <div key={s.id} className="list-row" onClick={() => navigate(`/fonte/${s.id}`)}>
           <img src={s.iconUrl} alt="" style={{ width: 40, height: 40 }} />

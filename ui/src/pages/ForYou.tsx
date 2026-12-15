@@ -27,7 +27,10 @@ export default function ForYou({ onPick }: { onPick: (title: string) => void }) 
       const mine = new Set(library.map((m) => normalize(m.title)));
       const counts = new Map<string, number>();
       for (const c of history) if (c.manga) counts.set(c.manga.title, (counts.get(c.manga.title) ?? 0) + 1);
-      const seeds = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([t]) => t);
+      const seeds = [...counts].sort((a, b) => b[1] - a[1]).map(([t]) => t);
+      // Readings that came from the phone don't enter the PC history: complete with the shelf
+      for (const m of library) if (seeds.length < 8 && !seeds.includes(m.title)) seeds.push(m.title);
+      seeds.splice(8);
       const found: Row[] = [];
       const genreCount = new Map<string, number>();
       for (const seed of seeds) {
@@ -61,7 +64,7 @@ export default function ForYou({ onPick }: { onPick: (title: string) => void }) 
   }, []);
 
   if (rows == null) return <Spinner />;
-  if (!rows.length) return <div className="empty">Leia alguns capítulos para receber indicações.</div>;
+  if (!rows.length) return <div className="empty">Adicione obras à estante para receber indicações.</div>;
   return (
     <div>
       {likes.length ? <div className="sub">Você curte {likes.join(", ")}</div> : null}
