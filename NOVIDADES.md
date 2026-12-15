@@ -1,5 +1,8 @@
 # Novidades do Torii para Windows
 
+## 1.3.1
+- Corrigido o erro ao abrir a página de uma obra
+
 ## 1.3.0
 - Atualizar agora: a nova versão baixa e instala por dentro do Torii, sem abrir o navegador, e o app abre de novo sozinho
 

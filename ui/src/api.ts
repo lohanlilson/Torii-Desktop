@@ -78,7 +78,7 @@ export const api = {
         id title thumbnailUrl author artist description genre status inLibrary unreadCount sourceId url realUrl meta { key value }
         source { id displayName }
         categories { nodes { id } }
-        chapters(orderBy: SOURCE_ORDER, orderByType: DESC) { nodes {
+        chapters { nodes {
           id name chapterNumber uploadDate scanlator isRead isBookmarked isDownloaded lastPageRead pageCount sourceOrder mangaId
         } }
       }
