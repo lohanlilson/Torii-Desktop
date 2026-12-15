@@ -136,7 +136,7 @@ export default function You() {
 
 /** The daily backups kept in the Google Drive (last 3 days), to go back to one of them. */
 function Backups() {
-  const [list, setList] = useState<{ id: string; date: string; device: string }[] | null>(null);
+  const [list, setList] = useState<{ id: string; date: string; device: string; modified: number }[] | null>(null);
   const [busy, setBusy] = useState(false);
   const open = () => sync.backups().then(setList).catch((e) => toast(e.message));
   if (list == null) return <button className="btn" style={{ marginTop: 12 }} onClick={open}>Restaurar um backup do Google</button>;
@@ -145,7 +145,7 @@ function Backups() {
       <div className="muted">Um backup por dia fica guardado por 3 dias. Restaurar junta o backup com o que você tem agora.</div>
       {!list.length ? <div className="muted">Nenhum backup ainda.</div> : list.map((b) => (
         <div key={b.id} className="row" style={{ marginTop: 8 }}>
-          <span>{b.date.split("-").reverse().join("/")} · {b.device.startsWith("android") ? "celular" : "computador"}</span>
+          <span>{new Date(b.modified).toLocaleDateString("pt-BR")} às {new Date(b.modified).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })} · {b.device.startsWith("android") ? "celular" : "computador"}</span>
           <button className="btn" disabled={busy} onClick={async () => {
             setBusy(true);
             try { await sync.restore(b.id); toast("Backup restaurado"); } catch (e: any) { toast(e.message); }

@@ -52,7 +52,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $release = gh api repos/Suwayomi/Suwayomi-Server/releases/latest | ConvertFrom-Json
+          # Fixed version: the interface is made and checked against this one
+          $release = gh api repos/Suwayomi/Suwayomi-Server/releases/tags/v2.4.2373 | ConvertFrom-Json
           $asset = $release.assets | Where-Object { $_.name -like "*windows-x64.zip" } | Select-Object -First 1
           Write-Host "Suwayomi $($release.tag_name): $($asset.name)"
           Invoke-WebRequest $asset.browser_download_url -OutFile suwa.zip

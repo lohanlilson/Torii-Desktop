@@ -483,7 +483,10 @@ internal sealed class SyncService
         }
         catch (Exception e)
         {
-            LastError = e.Message.Length > 160 ? e.Message[..160] : e.Message;
+            var text = e.Message;
+            var m = System.Text.RegularExpressions.Regex.Match(text, "\"message\":\"([^\"]+)");
+            if (m.Success) text = m.Groups[1].Value;
+            LastError = text.Length > 160 ? text[..160] : text;
         }
         finally
         {
@@ -498,6 +501,10 @@ internal sealed class SyncService
         var today = DateTime.Now.ToString("yyyy-MM-dd");
         var name = $"torii-backup-{today}-{Device}.tachibk";
         if (files.All(f => f.Name != name)) await UploadFile(name, null, await BackupFromServer(full: true));
+        // Two copies of one day's backup (two syncs at once): the older goes
+        foreach (var dup in files.Where(f => f.Name.StartsWith("torii-backup-")).GroupBy(f => f.Name).Where(g => g.Count() > 1))
+            foreach (var extra in dup.OrderByDescending(f => f.Modified).Skip(1))
+                try { await Drive(new HttpRequestMessage(HttpMethod.Delete, $"{Api}/files/{extra.Id}")); } catch { }
         var oldest = DateTime.Now.AddDays(-3).ToString("yyyy-MM-dd");
         foreach (var f in files.Where(f => f.Name.StartsWith("torii-backup-")))
         {
@@ -512,7 +519,8 @@ internal sealed class SyncService
     public async Task<object> Backups()
     {
         var files = await ListFiles();
-        return files.Where(f => f.Name.StartsWith("torii-backup-")).OrderByDescending(f => f.Modified).Select(f =>
+        return files.Where(f => f.Name.StartsWith("torii-backup-")).GroupBy(f => f.Name).Select(g => g.OrderByDescending(f => f.Modified).First())
+            .OrderByDescending(f => f.Modified).Select(f =>
         {
             var rest = f.Name["torii-backup-".Length..].Replace(".tachibk", "");
             return new { id = f.Id, date = rest[..10], device = rest.Length > 11 ? rest[11..] : "", modified = f.Modified };
@@ -526,7 +534,7 @@ internal sealed class SyncService
     }
 
     private const string Flags = "{ includeManga: true, includeCategories: true, includeChapters: true, includeTracking: true, " +
-                                 "includeHistory: true, includeClientData: false, includeServerSettings: false, includeUserSettings: false }";
+                                 "includeHistory: true, includeClientData: false, includeServerSettings: false }";
 
     public Task<byte[]> FullBackup() => BackupFromServer(full: true);
     public Task RestoreFile(byte[] backup) => RestoreIntoServer(backup);
