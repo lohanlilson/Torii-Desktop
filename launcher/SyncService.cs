@@ -436,10 +436,52 @@ internal sealed class SyncService
     public void Changed()
     {
         debounce?.Dispose();
-        debounce = new System.Threading.Timer(_ => _ = SyncAsync(), null, 8000, Timeout.Infinite);
+        debounce = new System.Threading.Timer(_ => _ = SyncAsync(), null, 3000, Timeout.Infinite);
     }
 
-    /// One pass: what changed here and on the other devices, merged item by item by the time of each change.
+    /// The other devices' copies and when each last changed.
+    private string Fingerprint(List<DriveFile> files) => string.Join(";", files
+        .Where(f => f.Name.StartsWith("torii-state-") && f.Name != $"torii-state-{Device}.json.gz")
+        .OrderBy(f => f.Name, StringComparer.Ordinal)
+        .Select(f => $"{f.Name}={f.Modified}"));
+
+    /// The content of a state, without the time it was made.
+    private static string Digest(SyncState s)
+    {
+        var copy = new SyncState
+        {
+            Version = s.Version,
+            Manga = new SortedDictionary<string, SyncManga>(s.Manga, StringComparer.Ordinal).ToDictionary(),
+            Chapters = new SortedDictionary<string, SyncChapter>(s.Chapters, StringComparer.Ordinal).ToDictionary(),
+        };
+        var bytes = System.Security.Cryptography.SHA1.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(copy, SyncState.Json)));
+        return Convert.ToHexString(bytes);
+    }
+
+    private bool dirty;
+
+    /// Every few seconds while the app is open: sends what changed here and, after a light look at the Drive,
+    /// brings in what changed on the other devices.
+    public async Task Tick()
+    {
+        if (!IsOn || Busy) return;
+        try
+        {
+            if (!dirty)
+            {
+                var files = await ListFiles();
+                if (Fingerprint(files) == State()["seen"]?.GetValue<string>()) return;
+            }
+            dirty = false;
+            await SyncAsync();
+        }
+        catch
+        {
+            // offline: tried again on the next tick
+        }
+    }
+
+    $old and on the other devices, merged item by item by the time of each change.
     public async Task SyncAsync()
     {
         if (!IsOn || !await running.WaitAsync(0)) return;
@@ -455,6 +497,7 @@ internal sealed class SyncService
             var local = SyncMerge.Local(current, previous, nowMs);
 
             var files = await ListFiles();
+            var seen = Fingerprint(files);
             var ownName = $"torii-state-{Device}.json.gz";
             var remotes = new List<SyncState>();
             foreach (var f in files.Where(f => f.Name.StartsWith("torii-state-") && f.Name != ownName))
@@ -472,11 +515,21 @@ internal sealed class SyncService
             var merged = SyncMerge.Merge(new[] { local }.Concat(remotes), Device, nowMs);
             var applied = await Apply(merged, current);
             File.WriteAllText(StateFile, JsonSerializer.Serialize(applied, SyncState.Json));
-            await UploadFile(ownName, files.FirstOrDefault(f => f.Name == ownName)?.Id, Gzip(JsonSerializer.Serialize(applied, SyncState.Json)));
+            // Sent only when something changed, so the devices don't keep waking each other up
+            var own = files.FirstOrDefault(f => f.Name == ownName);
+            var digest = Digest(applied);
+            var state = State();
+            if (own == null || state["sent"]?.GetValue<string>() != digest)
+            {
+                await UploadFile(ownName, own?.Id, Gzip(JsonSerializer.Serialize(applied, SyncState.Json)));
+                state["sent"] = digest;
+            }
+            state["seen"] = seen;
+            Save(state);
 
             await DailyBackup(files);
 
-            var state = State();
+            state = State();
             state["last"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             Save(state);
             LastError = null;

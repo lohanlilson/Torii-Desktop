@@ -1,5 +1,8 @@
 # Novidades do Torii para Windows
 
+## 1.4.0
+- Sincronização quase em tempo real com o celular: com o Torii aberto, o que muda num aparelho aparece no outro em poucos segundos
+
 ## 1.3.2
 - Mais avaliados voltou a mostrar as obras
 - Para você agora indica obras também a partir da estante, mesmo lendo só no celular

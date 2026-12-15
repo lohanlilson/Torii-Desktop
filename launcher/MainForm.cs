@@ -15,7 +15,7 @@ internal sealed class MainForm : Form
     private readonly WebView2 web = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(21, 19, 29) };
     private readonly ServerHost server = new();
     private readonly SyncService sync;
-    private readonly System.Windows.Forms.Timer syncTimer = new() { Interval = 3 * 60 * 1000 };
+    private readonly System.Windows.Forms.Timer syncTimer = new() { Interval = 12 * 1000 };
     private readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(40) };
     private bool closingSynced;
     private readonly NotifyIcon tray = new() { Text = "Torii", Visible = true };
@@ -39,7 +39,7 @@ internal sealed class MainForm : Form
         tray.DoubleClick += (_, _) => Activate();
         http.DefaultRequestHeaders.UserAgent.ParseAdd($"Torii/{Version} (github.com/lohanlilson/Torii)");
         Shown += async (_, _) => await StartAsync();
-        syncTimer.Tick += (_, _) => _ = sync.SyncAsync();
+        syncTimer.Tick += (_, _) => _ = sync.Tick();
         FormClosing += OnClosing;
     }
 
