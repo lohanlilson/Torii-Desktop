@@ -11,12 +11,21 @@ internal sealed class SyncState
     public long UpdatedAt { get; set; }
     public Dictionary<string, SyncManga> Manga { get; set; } = new();
     public Dictionary<string, SyncChapter> Chapters { get; set; } = new();
+    public SyncProfile? Profile { get; set; }
 
     public static readonly JsonSerializerOptions Json = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
+}
+
+/// The user's profile (name and avatar); the newest edit wins.
+internal sealed record SyncProfile
+{
+    public string Name { get; init; } = "";
+    public string Avatar { get; init; } = "";
+    public long At { get; init; }
 }
 
 internal sealed record SyncManga
@@ -93,7 +102,7 @@ internal static class SyncMerge
             else
                 chapters[key] = c with { At = now };
         }
-        return new SyncState { Device = current.Device, UpdatedAt = now, Manga = manga, Chapters = chapters };
+        return new SyncState { Device = current.Device, UpdatedAt = now, Manga = manga, Chapters = chapters, Profile = current.Profile };
     }
 
     /// Every item from whichever side changed it last.
@@ -125,7 +134,8 @@ internal static class SyncMerge
                 else if (c.At > have.At) chapters[key] = c with { Pending = false, Name = string.IsNullOrEmpty(c.Name) ? have.Name : c.Name };
             }
         }
-        return new SyncState { Device = device, UpdatedAt = now, Manga = manga, Chapters = chapters };
+        var profile = states.Select(x => x.Profile).Where(x => x != null).OrderByDescending(x => x!.At).FirstOrDefault();
+        return new SyncState { Device = device, UpdatedAt = now, Manga = manga, Chapters = chapters, Profile = profile };
     }
 }
 

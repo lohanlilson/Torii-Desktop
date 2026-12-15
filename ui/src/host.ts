@@ -48,7 +48,21 @@ export async function hostJson<T = any>(url: string, init: Parameters<typeof hos
   return JSON.parse(r.body);
 }
 
-export type SyncStatus = { on: boolean; email?: string; last?: number; busy?: boolean; error?: string };
+export type SyncStatus = { on: boolean; email?: string; photo?: string; last?: number; busy?: boolean; error?: string };
+
+export type Profile = { name: string; avatar: string; at: number };
+const localProfile = (): Profile => { try { return JSON.parse(localStorage.getItem("torii_profile") ?? ""); } catch { return { name: "", avatar: "fox", at: 0 }; } };
+
+/** The user's profile (name and avatar), kept by the window and synced with the Google account. */
+export const profile = {
+  get: async (): Promise<Profile> => (webview ? call<Profile>("profile") : localProfile()),
+  set: async (patch: { name?: string; avatar?: string }): Promise<Profile> => {
+    if (webview) return call<Profile>("setProfile", patch);
+    const p = { ...localProfile(), ...patch, at: Date.now() };
+    localStorage.setItem("torii_profile", JSON.stringify(p));
+    return p;
+  },
+};
 
 export const sync = {
   status: async (): Promise<SyncStatus> => (webview ? call<SyncStatus>("syncStatus") : { on: false }),

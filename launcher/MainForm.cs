@@ -127,6 +127,12 @@ internal sealed class MainForm : Form
                 case "fetch":
                     result = await Fetch(msg);
                     break;
+                case "profile":
+                    result = sync.Profile();
+                    break;
+                case "setProfile":
+                    result = sync.SetProfile(msg["name"]?.GetValue<string>(), msg["avatar"]?.GetValue<string>());
+                    break;
                 case "syncStatus":
                     result = sync.Status();
                     break;

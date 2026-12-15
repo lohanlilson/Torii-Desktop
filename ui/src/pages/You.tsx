@@ -3,7 +3,8 @@ import { api, Chapter } from "../api";
 import { Spinner } from "../components/Cards";
 import { toast } from "../components/Toast";
 import { Icon } from "../icons";
-import { appVersion, files, inApp, sync, SyncStatus } from "../host";
+import { appVersion, files, inApp, profile as profileApi, Profile, sync, SyncStatus } from "../host";
+import { Avatar, AVATARS, Glyph } from "../components/Avatar";
 import { settings } from "../torii/jobs";
 
 const DAY = 86400000;
@@ -17,13 +18,18 @@ export default function You() {
   const [coverColors, setCoverColors] = useState(localStorage.getItem("torii_cover_colors") !== "off");
   const [status, setStatus] = useState<SyncStatus>({ on: false });
   const [version, setVersion] = useState("");
+  const [me, setMe] = useState<Profile>({ name: "", avatar: "fox", at: 0 });
+  const [name, setName] = useState("");
+  const [editing, setEditing] = useState(false);
 
   useEffect(() => {
     api.history().then((d) => setHistory(d.chapters.nodes)).catch(() => setHistory([]));
     api.library().then((d) => setLibrary(d.mangas.nodes.length)).catch(() => {});
     sync.status().then(setStatus);
     appVersion().then(setVersion);
-    const t = setInterval(() => sync.status().then(setStatus), 4000);
+    const loadMe = () => profileApi.get().then((p) => { setMe(p); setName((n) => (document.activeElement?.id === "torii-name" ? n : p.name)); });
+    loadMe();
+    const t = setInterval(() => { sync.status().then(setStatus); loadMe(); }, 4000);
     return () => clearInterval(t);
   }, []);
 
@@ -53,6 +59,37 @@ export default function You() {
     <div className="page">
       <h1 className="h1"><span className="kanji">私</span> Você</h1>
       <hr className="rule" />
+      <div className="panel" style={{ display: "flex", alignItems: "center", gap: 18, cursor: "pointer", marginBottom: 22 }} onClick={() => setEditing(!editing)}>
+        <Avatar profile={me} status={status} size={72} />
+        <div style={{ flex: 1 }}>
+          <div style={{ font: "700 26px var(--display)" }}>{me.name || "Leitor"}</div>
+          <div className="muted">{status.on ? `Online · ${status.email ?? "Conta Google"}` : "Perfil offline · entre com o Google em Conta Google, abaixo"}</div>
+        </div>
+        <span className="muted">{editing ? "Fechar" : "Editar perfil"}</span>
+      </div>
+      {editing ? (
+        <div className="panel" style={{ marginBottom: 22 }}>
+          <div className="muted">Seu nome</div>
+          <div className="row" style={{ marginTop: 6 }}>
+            <input id="torii-name" style={{ flex: 1, maxWidth: 360 }} maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
+            {name.trim() !== me.name ? <button className="btn primary" onClick={() => profileApi.set({ name }).then(setMe)}>Salvar nome</button> : null}
+          </div>
+          <div className="muted" style={{ marginTop: 16 }}>Avatar</div>
+          <div className="row" style={{ marginTop: 8, gap: 10 }}>
+            {status.on && status.photo ? (
+              <button className="avatar-pick" data-on={me.avatar === "google"} onClick={() => profileApi.set({ avatar: "google" }).then(setMe)} title="Foto do Google">
+                <img src={status.photo} alt="" referrerPolicy="no-referrer" style={{ width: 52, height: 52, borderRadius: "50%", objectFit: "cover" }} />
+              </button>
+            ) : null}
+            {AVATARS.map(([id]) => (
+              <button key={id} className="avatar-pick" data-on={me.avatar === id} onClick={() => profileApi.set({ avatar: id }).then(setMe)}>
+                <Glyph id={id} size={52} />
+              </button>
+            ))}
+          </div>
+          <div className="muted" style={{ marginTop: 16 }}>{status.on ? "O perfil é o mesmo no celular e no computador." : "Offline, o perfil fica só neste computador. Entre com o Google para ter o mesmo perfil no celular."}</div>
+        </div>
+      ) : null}
       {history == null ? <Spinner /> : (
         <div className="row" style={{ alignItems: "stretch", gap: 18 }}>
           <div className="panel" style={{ flex: 1, minWidth: 260 }}>
@@ -82,7 +119,7 @@ export default function You() {
         </div>
       )}
 
-      <h2 className="h2" style={{ marginTop: 36 }}>Sincronizar com o celular</h2>
+      <h2 className="h2" style={{ marginTop: 36 }}>Conta Google</h2>
       <hr className="thin" />
       <div className="panel">
         {!inApp ? <div className="muted">A sincronização funciona no Torii instalado no Windows.</div> : status.on ? (
@@ -98,8 +135,7 @@ export default function You() {
           </>
         ) : (
           <>
-            <div>Estante, capítulos lidos e histórico iguais no celular e no computador.</div>
-            <div className="muted">Usa só uma pasta oculta do app no seu Google Drive. No celular, ligue em Configurações › Dados e armazenamento.</div>
+            <div className="muted">Perfil, estante e capítulos lidos iguais no celular e no computador em poucos segundos. Usa só uma pasta oculta do app no seu Google Drive. No celular, entre pelo seu perfil na aba Você.</div>
             <button className="btn primary" style={{ marginTop: 12 }} onClick={signIn}>Entrar com o Google</button>
           </>
         )}

@@ -1,6 +1,8 @@
 # Novidades do Torii para Windows
 
 ## 1.4.0
+- Perfil na aba Você: nome e avatar. Offline fica só no computador; com a conta Google, o perfil é o mesmo no celular (dá para usar a foto do Google)
+- A conta Google agora fica junto do perfil
 - Sincronização quase em tempo real com o celular: com o Torii aberto, o que muda num aparelho aparece no outro em poucos segundos
 
 ## 1.3.2

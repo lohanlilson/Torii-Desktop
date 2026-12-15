@@ -85,3 +85,5 @@ input:focus { border-color: var(--accent); }
 .spin { width: 28px; height: 28px; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 1s linear infinite; margin: 30px auto; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 10px 18px; z-index: 99; }
+.avatar-pick { padding: 3px; border-radius: 50%; border: 3px solid transparent; background: transparent; cursor: pointer; }
+.avatar-pick[data-on="true"] { border-color: var(--accent); }

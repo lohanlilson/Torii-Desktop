@@ -39,6 +39,47 @@ internal sealed class SyncService
 
     public bool IsOn => File.Exists(tokenFile);
 
+    // The profile: a name and an avatar. Kept apart from the account, so signing out keeps it (offline).
+    private string ProfileFile => Path.Combine(ServerHost.DataDir, "profile.json");
+
+    public SyncProfile LoadProfile()
+    {
+        try { return JsonSerializer.Deserialize<SyncProfile>(File.ReadAllText(ProfileFile), SyncState.Json) ?? new SyncProfile(); }
+        catch { return new SyncProfile(); }
+    }
+
+    private void StoreProfile(SyncProfile p) => File.WriteAllText(ProfileFile, JsonSerializer.Serialize(p, SyncState.Json));
+
+    public object Profile()
+    {
+        var p = LoadProfile();
+        return new { name = p.Name, avatar = string.IsNullOrEmpty(p.Avatar) ? "fox" : p.Avatar, at = p.At };
+    }
+
+    /// An edit made here: goes to the other devices in a few seconds.
+    public object SetProfile(string? name, string? avatar)
+    {
+        var p = LoadProfile();
+        var newName = (name ?? p.Name).Trim();
+        if (newName.Length > 40) newName = newName[..40];
+        StoreProfile(p with
+        {
+            Name = newName,
+            Avatar = avatar ?? (string.IsNullOrEmpty(p.Avatar) ? "fox" : p.Avatar),
+            At = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+        });
+        Changed();
+        return Profile();
+    }
+
+    /// First sign-in: takes the Google name and photo when the profile was never set.
+    private void AdoptGoogle(string? name)
+    {
+        var p = LoadProfile();
+        if (p.At != 0) return;
+        StoreProfile(new SyncProfile { Name = string.IsNullOrWhiteSpace(name) ? p.Name : name, Avatar = "google", At = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() });
+    }
+
     public object Status()
     {
         var s = State();
@@ -46,6 +87,7 @@ internal sealed class SyncService
         {
             on = IsOn,
             email = s["email"]?.GetValue<string>(),
+            photo = s["photo"]?.GetValue<string>(),
             last = s["last"]?.GetValue<long>() ?? 0,
             busy = Busy,
             error = LastError,
@@ -124,8 +166,10 @@ internal sealed class SyncService
         var state = State();
         try
         {
-            var about = await DriveJson(new HttpRequestMessage(HttpMethod.Get, $"{Api}/about?fields=user(emailAddress)"));
+            var about = await DriveJson(new HttpRequestMessage(HttpMethod.Get, $"{Api}/about?fields=user(emailAddress,displayName,photoLink)"));
             state["email"] = about["user"]?["emailAddress"]?.GetValue<string>();
+            state["photo"] = about["user"]?["photoLink"]?.GetValue<string>() ?? "";
+            AdoptGoogle(about["user"]?["displayName"]?.GetValue<string>());
         }
         catch
         {
@@ -251,7 +295,8 @@ internal sealed class SyncService
     private async Task<(SyncState State, Dictionary<string, int> MangaIds, Dictionary<string, (int Id, SyncChapter Value)> ChapterIds)> Current(SyncState previous)
     {
         var data = await Gql(LibraryQuery);
-        var state = new SyncState { Device = Device };
+        var profile = LoadProfile();
+        var state = new SyncState { Device = Device, Profile = profile.At == 0 ? null : profile };
         var mangaIds = new Dictionary<string, int>();
         var chapterIds = new Dictionary<string, (int, SyncChapter)>();
         foreach (var n in data["mangas"]!["nodes"]!.AsArray())
@@ -451,6 +496,7 @@ internal sealed class SyncService
         var copy = new SyncState
         {
             Version = s.Version,
+            Profile = s.Profile,
             Manga = new SortedDictionary<string, SyncManga>(s.Manga, StringComparer.Ordinal).ToDictionary(),
             Chapters = new SortedDictionary<string, SyncChapter>(s.Chapters, StringComparer.Ordinal).ToDictionary(),
         };
@@ -481,13 +527,27 @@ internal sealed class SyncService
         }
     }
 
-    $old and on the other devices, merged item by item by the time of each change.
+    /// One pass: what changed here and on the other devices, merged item by item by the time of each change.
     public async Task SyncAsync()
     {
         if (!IsOn || !await running.WaitAsync(0)) return;
         Busy = true;
         try
         {
+            if (State()["photo"] == null)
+            {
+                try
+                {
+                    var about = await DriveJson(new HttpRequestMessage(HttpMethod.Get, $"{Api}/about?fields=user(displayName,photoLink)"));
+                    var st = State();
+                    st["photo"] = about["user"]?["photoLink"]?.GetValue<string>() ?? "";
+                    Save(st);
+                    AdoptGoogle(about["user"]?["displayName"]?.GetValue<string>());
+                }
+                catch
+                {
+                }
+            }
             var nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             SyncState previous;
             try { previous = JsonSerializer.Deserialize<SyncState>(File.ReadAllText(StateFile), SyncState.Json) ?? new SyncState(); }
@@ -514,6 +574,8 @@ internal sealed class SyncService
 
             var merged = SyncMerge.Merge(new[] { local }.Concat(remotes), Device, nowMs);
             var applied = await Apply(merged, current);
+            if (merged.Profile != null && merged.Profile.At > LoadProfile().At) StoreProfile(merged.Profile);
+            applied.Profile = merged.Profile;
             File.WriteAllText(StateFile, JsonSerializer.Serialize(applied, SyncState.Json));
             // Sent only when something changed, so the devices don't keep waking each other up
             var own = files.FirstOrDefault(f => f.Name == ownName);
