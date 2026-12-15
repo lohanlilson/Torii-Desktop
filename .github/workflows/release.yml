@@ -79,4 +79,10 @@ jobs:
         run: |
           $tag = "v${{ steps.v.outputs.version }}"
           gh release delete $tag --yes --cleanup-tag 2>$null
-          gh release create $tag out/Torii-Setup.exe --title "Torii para Windows ${{ steps.v.outputs.version }}" --notes "Instale com o Torii-Setup.exe. Link fixo da versão mais nova: https://github.com/lohanlilson/Torii-Desktop/releases/latest/download/Torii-Setup.exe"
+          $v = "${{ steps.v.outputs.version }}"
+          $md = Get-Content NOVIDADES.md -Raw -Encoding UTF8
+          $section = [regex]::Match($md, "(?ms)^## $([regex]::Escape($v))\s*\r?\n(.*?)(?=^## |\z)").Groups[1].Value.Trim()
+          if (-not $section) { $section = (git log -1 --format=%s) }
+          $notes = "$section`n`nInstale com o Torii-Setup.exe."
+          Set-Content out/notas.md $notes -Encoding UTF8
+          gh release create $tag out/Torii-Setup.exe --title "Torii para Windows $v" --notes-file out/notas.md

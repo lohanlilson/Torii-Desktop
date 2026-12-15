@@ -8,6 +8,7 @@ import Browse from "./pages/Browse";
 import SourcePage from "./pages/Source";
 import You from "./pages/You";
 import { ToastHost } from "./components/Toast";
+import { UpdateBanner } from "./components/UpdateBanner";
 import JoinPage from "./pages/Join";
 import CoverPick from "./pages/CoverPick";
 import { useEffect } from "react";
@@ -41,6 +42,7 @@ export default function App() {
         </Routes>
       </main>
       <ToastHost />
+      <UpdateBanner />
     </div>
   );
 }

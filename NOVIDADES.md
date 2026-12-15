@@ -1,0 +1,25 @@
+# Novidades do Torii para Windows
+
+## 1.2.1
+- Aviso de nova versão dentro do app, com tudo o que mudou desde a sua
+
+## 1.2.0
+- Juntar com outra fonte: procura a obra em todas as fontes, lista da mais avançada para a menos, e mostra no Sumário os capítulos à frente
+- Juntar fontes sozinho (aba Você), troca automática para a fonte mais avançada com download dos capítulos novos
+- Migrar uma obra para outra fonte (leva capítulos lidos, categorias, fontes juntas e capa)
+- Trocar a capa por uma de outra fonte
+- Aba "Para você" em Navegar
+- Backup em arquivo: salvar, restaurar e um backup automático por dia em Documentos › Torii
+- Extensões padrão na primeira vez e atualização sozinha das extensões
+- Aviso do Windows quando chegam capítulos novos
+- Leitor com modo página, além da rolagem
+- Não confunde o mangá com a novel ao juntar, migrar ou trocar de fonte
+
+## 1.1.1
+- Login com o Google para sincronizar com o celular
+
+## 1.1.0
+- Sincronização item por item com o celular, quase em tempo real, e backups dos últimos 3 dias no Google
+
+## 1.0.0
+- Primeira versão: estante, título, leitor, atualizações, pesquisa em todas as fontes, mais avaliados, fontes, extensões e estatísticas
