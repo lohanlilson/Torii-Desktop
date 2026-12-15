@@ -1,0 +1,87 @@
+import { useEffect, useMemo, useState } from "react";
+import { api, Category, Manga } from "../api";
+import { MangaCard, Spinner } from "../components/Cards";
+import { Icon } from "../icons";
+import { toast } from "../components/Toast";
+
+export default function Library() {
+  const [mangas, setMangas] = useState<Manga[] | null>(null);
+  const [cats, setCats] = useState<Category[]>([]);
+  const [cat, setCat] = useState<number | null>(() => Number(sessionStorage.getItem("torii_cat")) || null);
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState(() => localStorage.getItem("torii_sort") ?? "unread");
+
+  const load = () => api.library().then((d) => {
+    setMangas(d.mangas.nodes);
+    setCats(d.categories.nodes.filter((c) => c.id !== 0 || d.mangas.nodes.some((m) => !m.categories?.nodes.length)));
+  }).catch((e) => { toast(String(e.message ?? e)); setMangas([]); });
+
+  useEffect(() => { load(); }, []);
+
+  const shown = useMemo(() => {
+    let list = mangas ?? [];
+    if (cat != null && cats.length > 1) {
+      list = list.filter((m) => cat === 0 ? !m.categories?.nodes.length : m.categories?.nodes.some((c) => c.id === cat));
+    }
+    if (query) list = list.filter((m) => m.title.toLowerCase().includes(query.toLowerCase()));
+    const byTitle = (a: Manga, b: Manga) => a.title.localeCompare(b.title);
+    const sorted = [...list];
+    if (sort === "unread") sorted.sort((a, b) => (b.unreadCount ?? 0) - (a.unreadCount ?? 0) || byTitle(a, b));
+    else if (sort === "recent") sorted.sort((a, b) => Number(b.lastReadChapter?.lastReadAt ?? 0) - Number(a.lastReadChapter?.lastReadAt ?? 0));
+    else sorted.sort(byTitle);
+    return sorted;
+  }, [mangas, cat, query, sort, cats]);
+
+  const newCount = (mangas ?? []).reduce((s, m) => s + (m.unreadCount ?? 0), 0);
+  const withNew = (mangas ?? []).filter((m) => (m.unreadCount ?? 0) > 0).length;
+
+  const update = async () => {
+    await api.updateLibrary();
+    toast("Atualizando a estante…");
+    setTimeout(load, 15000);
+  };
+
+  return (
+    <div className="page">
+      <div className="row">
+        <h1 className="h1"><span className="kanji">棚</span> Estante</h1>
+        <div className="spacer" />
+        <input placeholder="Procurar na estante" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <select value={sort} onChange={(e) => { setSort(e.target.value); localStorage.setItem("torii_sort", e.target.value); }}>
+          <option value="unread">Mais capítulos novos</option>
+          <option value="recent">Lidos recentemente</option>
+          <option value="title">Nome</option>
+        </select>
+        <button className="btn" onClick={update}><Icon.Sync width={18} /> Atualizar</button>
+      </div>
+      <div className="sub"><Icon.Bell width={18} color="var(--accent)" /> {newCount} capítulos novos em {withNew} títulos</div>
+      <hr className="rule" />
+      {mangas == null ? <Spinner /> : mangas.length === 0 ? (
+        <div className="empty">Sua estante está vazia. Procure obras em Navegar ou entre com o Google em Você para trazer a estante do celular.</div>
+      ) : (
+        <div className="rail">
+          {cats.length > 1 ? (
+            <div className="cats">
+              <button className={cat == null ? "on" : ""} onClick={() => { setCat(null); sessionStorage.removeItem("torii_cat"); }}>
+                Todas {mangas.length}
+              </button>
+              {cats.map((c) => (
+                <button key={c.id} className={cat === c.id ? "on" : ""}
+                  onClick={() => { setCat(c.id); sessionStorage.setItem("torii_cat", String(c.id)); }}>
+                  {c.id === 0 ? "Sem categoria" : c.name}{" "}
+                  {mangas.filter((m) => c.id === 0 ? !m.categories?.nodes.length : m.categories?.nodes.some((x) => x.id === c.id)).length}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          <div className="grid" style={{ flex: 1 }}>
+            {shown.map((m) => (
+              <MangaCard key={m.id} manga={m}
+                badge={(m.unreadCount ?? 0) > 0 ? <span className="stamp">+{m.unreadCount}</span> : null} />
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

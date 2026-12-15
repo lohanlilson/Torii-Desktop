@@ -1,0 +1,57 @@
+// Bridge to the Windows window (WebView2) by messages: network without browser limits, Google sync, links.
+
+type Pending = { resolve: (v: any) => void; reject: (e: Error) => void };
+const webview = (window as any).chrome?.webview;
+const pending = new Map<number, Pending>();
+let nextId = 1;
+
+if (webview) {
+  webview.addEventListener("message", (e: MessageEvent) => {
+    const msg = e.data as { id: number; ok: boolean; result?: any; error?: string };
+    const p = pending.get(msg.id);
+    if (!p) return;
+    pending.delete(msg.id);
+    msg.ok ? p.resolve(msg.result) : p.reject(new Error(msg.error ?? "erro"));
+  });
+}
+
+function call<T = any>(type: string, args: Record<string, unknown> = {}): Promise<T> {
+  if (!webview) return Promise.reject(new Error("fora do app"));
+  const id = nextId++;
+  return new Promise<T>((resolve, reject) => {
+    pending.set(id, { resolve, reject });
+    webview.postMessage(JSON.stringify({ id, type, ...args }));
+  });
+}
+
+export const inApp = !!webview;
+
+export type HostResponse = { status: number; body: string };
+
+/** HTTP request made by the app itself (no CORS, the app's own identity). */
+export async function hostFetch(
+  url: string,
+  init: { method?: string; body?: string; headers?: Record<string, string> } = {},
+): Promise<HostResponse> {
+  if (webview) return call<HostResponse>("fetch", { url, method: init.method ?? "GET", body: init.body ?? "", headers: init.headers ?? {} });
+  const response = await fetch(url, { method: init.method ?? "GET", body: init.body || undefined, headers: init.headers });
+  return { status: response.status, body: await response.text() };
+}
+
+export async function hostJson<T = any>(url: string, init: Parameters<typeof hostFetch>[1] = {}): Promise<T> {
+  const r = await hostFetch(url, init);
+  if (r.status < 200 || r.status >= 300) throw new Error(`HTTP ${r.status}`);
+  return JSON.parse(r.body);
+}
+
+export type SyncStatus = { on: boolean; email?: string; last?: number; busy?: boolean; error?: string };
+
+export const sync = {
+  status: async (): Promise<SyncStatus> => (webview ? call<SyncStatus>("syncStatus") : { on: false }),
+  signIn: async (): Promise<SyncStatus> => call<SyncStatus>("signIn"),
+  signOut: async () => (webview ? call("signOut") : undefined),
+  now: async () => (webview ? call("syncNow") : undefined),
+};
+
+export const openExternal = (url: string) => (webview ? call("open", { url }) : window.open(url, "_blank"));
+export const appVersion = async () => (webview ? call<string>("version") : "dev");

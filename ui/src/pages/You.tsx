@@ -1,0 +1,117 @@
+import { useEffect, useState } from "react";
+import { api, Chapter } from "../api";
+import { Spinner } from "../components/Cards";
+import { toast } from "../components/Toast";
+import { Icon } from "../icons";
+import { appVersion, inApp, sync, SyncStatus } from "../host";
+
+const DAY = 86400000;
+const ms = (v: string | number | undefined) => { const n = Number(v ?? 0); return n < 1e12 ? n * 1000 : n; };
+
+export default function You() {
+  const [history, setHistory] = useState<Chapter[] | null>(null);
+  const [library, setLibrary] = useState(0);
+  const [goal, setGoal] = useState(() => Number(localStorage.getItem("torii_goal") ?? 20));
+  const [theme, setTheme] = useState(document.documentElement.dataset.theme ?? "dark");
+  const [coverColors, setCoverColors] = useState(localStorage.getItem("torii_cover_colors") !== "off");
+  const [status, setStatus] = useState<SyncStatus>({ on: false });
+  const [version, setVersion] = useState("");
+
+  useEffect(() => {
+    api.history().then((d) => setHistory(d.chapters.nodes)).catch(() => setHistory([]));
+    api.library().then((d) => setLibrary(d.mangas.nodes.length)).catch(() => {});
+    sync.status().then(setStatus);
+    appVersion().then(setVersion);
+    const t = setInterval(() => sync.status().then(setStatus), 4000);
+    return () => clearInterval(t);
+  }, []);
+
+  const now = Date.now();
+  const read = (history ?? []).filter((c) => c.isRead);
+  const in7 = read.filter((c) => now - ms(c.lastReadAt) < 7 * DAY);
+  const in30 = read.filter((c) => now - ms(c.lastReadAt) < 30 * DAY);
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const start = new Date(); start.setHours(0, 0, 0, 0); start.setDate(start.getDate() - (6 - i));
+    const end = start.getTime() + DAY;
+    return { label: start.toLocaleDateString("pt-BR", { weekday: "short" }), n: read.filter((c) => ms(c.lastReadAt) >= start.getTime() && ms(c.lastReadAt) < end).length };
+  });
+  const max = Math.max(1, ...days.map((d) => d.n));
+  const top = Object.values(in30.reduce<Record<number, { title: string; n: number }>>((acc, c) => {
+    acc[c.mangaId] = { title: c.manga?.title ?? "", n: (acc[c.mangaId]?.n ?? 0) + 1 }; return acc;
+  }, {})).sort((a, b) => b.n - a.n).slice(0, 5);
+
+  const changeGoal = (d: number) => { const g = Math.max(1, goal + d); setGoal(g); localStorage.setItem("torii_goal", String(g)); };
+  const switchTheme = () => { const t = theme === "dark" ? "light" : "dark"; setTheme(t); document.documentElement.dataset.theme = t; localStorage.setItem("torii_theme", t); };
+
+  const signIn = async () => {
+    toast("Abrindo o Google no navegador…");
+    try { setStatus(await sync.signIn()); } catch (e: any) { toast("Não foi possível entrar: " + e.message); }
+  };
+
+  return (
+    <div className="page">
+      <h1 className="h1"><span className="kanji">私</span> Você</h1>
+      <hr className="rule" />
+      {history == null ? <Spinner /> : (
+        <div className="row" style={{ alignItems: "stretch", gap: 18 }}>
+          <div className="panel" style={{ flex: 1, minWidth: 260 }}>
+            <div className="muted">Meta da semana</div>
+            <div style={{ font: "700 36px var(--display)" }}>{in7.length} <span className="muted" style={{ fontSize: 18 }}>/ {goal} capítulos</span></div>
+            <div style={{ height: 6, background: "var(--line)", margin: "10px 0" }}><div style={{ height: 6, width: `${Math.min(100, (in7.length / goal) * 100)}%`, background: "var(--accent)" }} /></div>
+            <div className="row"><button className="btn" onClick={() => changeGoal(-5)}>−</button><button className="btn" onClick={() => changeGoal(5)}>+</button></div>
+          </div>
+          <div className="panel" style={{ flex: 1, minWidth: 260 }}>
+            <div className="muted">Últimos 7 dias</div>
+            <div className="row" style={{ alignItems: "flex-end", height: 110, gap: 12, flexWrap: "nowrap" }}>
+              {days.map((d) => (
+                <div key={d.label} style={{ flex: 1, textAlign: "center" }}>
+                  <div style={{ height: (d.n / max) * 80, background: "var(--accent)", minHeight: d.n ? 4 : 1 }} />
+                  <div className="muted" style={{ fontSize: 12 }}>{d.label}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="panel" style={{ flex: 1, minWidth: 260 }}>
+            <div className="muted">Números</div>
+            <div>{library} títulos na estante</div>
+            <div>{in7.length} capítulos em 7 dias · {in30.length} em 30 dias</div>
+            <div className="muted" style={{ marginTop: 10 }}>Mais lidos no mês</div>
+            {top.map((t) => <div key={t.title}>{t.title} <span className="muted">· {t.n}</span></div>)}
+          </div>
+        </div>
+      )}
+
+      <h2 className="h2" style={{ marginTop: 36 }}>Sincronizar com o celular</h2>
+      <hr className="thin" />
+      <div className="panel">
+        {!inApp ? <div className="muted">A sincronização funciona no Torii instalado no Windows.</div> : status.on ? (
+          <>
+            <div><Icon.Sync width={18} /> Conectado como <b>{status.email ?? "sua conta Google"}</b></div>
+            <div className="muted">{status.busy ? "Sincronizando agora…" : status.last ? "Última sincronização: " + new Date(status.last).toLocaleString("pt-BR") : "Ainda não sincronizou"}
+              {status.error ? ` · Erro: ${status.error}` : ""}</div>
+            <div className="row" style={{ marginTop: 12 }}>
+              <button className="btn primary" onClick={() => sync.now().then(() => toast("Sincronizando…"))}>Sincronizar agora</button>
+              <button className="btn" onClick={() => sync.signOut().then(() => sync.status().then(setStatus))}>Sair da conta Google</button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div>Estante, capítulos lidos e histórico iguais no celular e no computador.</div>
+            <div className="muted">Usa só uma pasta oculta do app no seu Google Drive. No celular, ligue em Configurações › Dados e armazenamento.</div>
+            <button className="btn primary" style={{ marginTop: 12 }} onClick={signIn}>Entrar com o Google</button>
+          </>
+        )}
+      </div>
+
+      <h2 className="h2" style={{ marginTop: 36 }}>Aparência</h2>
+      <hr className="thin" />
+      <div className="row">
+        <button className="btn" onClick={switchTheme}>Tema: {theme === "dark" ? "escuro" : "claro"}</button>
+        <button className="btn" onClick={() => { const v = !coverColors; setCoverColors(v); localStorage.setItem("torii_cover_colors", v ? "on" : "off"); }}>
+          Cores da capa na página do mangá: {coverColors ? "ligado" : "desligado"}
+        </button>
+      </div>
+      <p className="muted" style={{ marginTop: 40 }}>Torii para Windows {version}</p>
+    </div>
+  );
+}

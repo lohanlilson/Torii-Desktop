@@ -1,0 +1,82 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "launcher/Torii.csproj"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        id: v
+        shell: pwsh
+        run: |
+          $v = ([xml](Get-Content launcher/Torii.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Interface
+        working-directory: ui
+        run: |
+          npm ci
+          npm run build
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Google secret
+        shell: pwsh
+        env:
+          SECRET: ${{ secrets.TORII_GOOGLE_CLIENT_SECRET }}
+        run: |
+          Set-Content launcher/GoogleSecret.cs "namespace Torii;`ninternal static class GoogleSecret`n{`n    public const string Value = `"$env:SECRET`";`n}"
+
+      - name: App
+        run: dotnet publish launcher/Torii.csproj -c Release -o out/app
+
+      - name: Server (Suwayomi) with Java
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $release = gh api repos/Suwayomi/Suwayomi-Server/releases/latest | ConvertFrom-Json
+          $asset = $release.assets | Where-Object { $_.name -like "*windows-x64.zip" } | Select-Object -First 1
+          Write-Host "Suwayomi $($release.tag_name): $($asset.name)"
+          Invoke-WebRequest $asset.browser_download_url -OutFile suwa.zip
+          Expand-Archive suwa.zip -DestinationPath suwa
+          $root = Get-ChildItem suwa -Directory | Select-Object -First 1
+          $jre = Get-ChildItem $root.FullName -Directory -Recurse | Where-Object { Test-Path (Join-Path $_.FullName "bin\javaw.exe") } | Select-Object -First 1
+          $jar = Get-ChildItem $root.FullName -Recurse -Filter "Suwayomi-Server*.jar" | Select-Object -First 1
+          if (-not $jre -or -not $jar) { Get-ChildItem -Recurse suwa | Select-Object FullName; throw "jre ou jar não encontrados" }
+          Copy-Item $jre.FullName out/app/jre -Recurse
+          New-Item out/app/server -ItemType Directory | Out-Null
+          Copy-Item $jar.FullName out/app/server/
+          Copy-Item ui/dist out/app/ui -Recurse
+
+      - name: Installer
+        shell: pwsh
+        run: |
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DMyAppVersion=${{ steps.v.outputs.version }}" installer/torii.iss
+          Get-ChildItem out
+
+      - name: Publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "v${{ steps.v.outputs.version }}"
+          gh release delete $tag --yes --cleanup-tag 2>$null
+          gh release create $tag out/Torii-Setup.exe --title "Torii para Windows ${{ steps.v.outputs.version }}" --notes "Instale com o Torii-Setup.exe. Link fixo da versão mais nova: https://github.com/lohanlilson/Torii-Desktop/releases/latest/download/Torii-Setup.exe"
