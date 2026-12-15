@@ -185,55 +185,298 @@ internal sealed class SyncService
         return JsonNode.Parse(await response.Content.ReadAsStringAsync())!.AsObject();
     }
 
-    private static string DeviceFile => $"torii-windows-{Environment.MachineName.ToLowerInvariant()}.tachibk";
+    private static string Device => $"windows-{Environment.MachineName.ToLowerInvariant()}";
+    private string StateFile => Path.Combine(ServerHost.DataDir, "sync-state.json");
 
-    /// One pass: take in the phone's changes, then share this computer's.
+    private static byte[] Gzip(string text)
+    {
+        using var ms = new MemoryStream();
+        using (var z = new System.IO.Compression.GZipStream(ms, System.IO.Compression.CompressionLevel.Optimal, true))
+            z.Write(Encoding.UTF8.GetBytes(text));
+        return ms.ToArray();
+    }
+
+    private static string Gunzip(byte[] bytes)
+    {
+        using var z = new System.IO.Compression.GZipStream(new MemoryStream(bytes), System.IO.Compression.CompressionMode.Decompress);
+        using var r = new StreamReader(z, Encoding.UTF8);
+        return r.ReadToEnd();
+    }
+
+    private record DriveFile(string Id, string Name, long Modified);
+
+    private async Task<List<DriveFile>> ListFiles()
+    {
+        var list = await DriveJson(new HttpRequestMessage(HttpMethod.Get,
+            $"{Api}/files?spaces=appDataFolder&pageSize=200&fields=files(id,name,modifiedTime)"));
+        return list["files"]!.AsArray().Select(f => new DriveFile(
+            f!["id"]!.GetValue<string>(),
+            f["name"]!.GetValue<string>(),
+            DateTimeOffset.Parse(f["modifiedTime"]!.GetValue<string>()).ToUnixTimeMilliseconds())).ToList();
+    }
+
+    private async Task<byte[]> DownloadFile(string id)
+    {
+        using var response = await Drive(new HttpRequestMessage(HttpMethod.Get, $"{Api}/files/{id}?alt=media"));
+        return await response.Content.ReadAsByteArrayAsync();
+    }
+
+    private async Task UploadFile(string name, string? existingId, byte[] data)
+    {
+        if (existingId != null)
+        {
+            await Drive(new HttpRequestMessage(HttpMethod.Patch, $"{Upload}/files/{existingId}?uploadType=media") { Content = new ByteArrayContent(data) });
+            return;
+        }
+        var multipart = new MultipartContent("related");
+        multipart.Add(new StringContent(JsonSerializer.Serialize(new { name, parents = new[] { "appDataFolder" } }), Encoding.UTF8, "application/json"));
+        multipart.Add(new ByteArrayContent(data) { Headers = { ContentType = new MediaTypeHeaderValue("application/octet-stream") } });
+        await Drive(new HttpRequestMessage(HttpMethod.Post, $"{Upload}/files?uploadType=multipart") { Content = multipart });
+    }
+
+    private async Task<JsonNode> Gql(string query, Dictionary<string, object?>? vars = null)
+    {
+        var r = JsonNode.Parse(await server.GraphQL(query, vars))!;
+        if (r["errors"] is JsonArray errors && errors.Count > 0) throw new InvalidOperationException("Servidor: " + errors[0]?["message"]);
+        return r["data"]!;
+    }
+
+    private const string LibraryQuery = """
+        { mangas(condition: { inLibrary: true }) { nodes { id sourceId url title thumbnailUrl
+            source { name } categories { nodes { name } }
+            chapters { nodes { id url name chapterNumber isRead isBookmarked lastPageRead } } } } }
+        """;
+
+    /// What this computer has right now, with the server's ids for each item.
+    private async Task<(SyncState State, Dictionary<string, int> MangaIds, Dictionary<string, (int Id, SyncChapter Value)> ChapterIds)> Current(SyncState previous)
+    {
+        var data = await Gql(LibraryQuery);
+        var state = new SyncState { Device = Device };
+        var mangaIds = new Dictionary<string, int>();
+        var chapterIds = new Dictionary<string, (int, SyncChapter)>();
+        foreach (var n in data["mangas"]!["nodes"]!.AsArray())
+        {
+            var source = n!["sourceId"]!.ToString();
+            var url = n["url"]!.GetValue<string>();
+            var key = SyncMerge.MangaKey(source, url);
+            var thumb = n["thumbnailUrl"]?.GetValue<string>();
+            state.Manga[key] = new SyncManga
+            {
+                Source = source,
+                Url = url,
+                Title = n["title"]!.GetValue<string>(),
+                Thumbnail = thumb != null && thumb.StartsWith("http") ? thumb : null,
+                SourceName = n["source"]?["name"]?.GetValue<string>() ?? "",
+                InLibrary = true,
+                Categories = n["categories"]!["nodes"]!.AsArray().Select(c => c!["name"]!.GetValue<string>()).Where(c => c != "Default").ToList(),
+            };
+            mangaIds[key] = n["id"]!.GetValue<int>();
+            foreach (var c in n["chapters"]!["nodes"]!.AsArray())
+            {
+                var ck = SyncMerge.ChapterKey(source, url, c!["url"]!.GetValue<string>());
+                var value = new SyncChapter
+                {
+                    Url = c["url"]!.GetValue<string>(),
+                    Name = c["name"]!.GetValue<string>(),
+                    Number = c["chapterNumber"]!.GetValue<double>(),
+                    Read = c["isRead"]!.GetValue<bool>(),
+                    Bookmark = c["isBookmarked"]!.GetValue<bool>(),
+                    Page = c["lastPageRead"]!.GetValue<int>(),
+                };
+                state.Chapters[ck] = value;
+                chapterIds[ck] = (c["id"]!.GetValue<int>(), value);
+            }
+        }
+        foreach (var (key, old) in previous.Manga)
+            if (!state.Manga.ContainsKey(key) && old.InLibrary && !old.Pending) state.Manga[key] = old with { InLibrary = false };
+        return (state, mangaIds, chapterIds);
+    }
+
+    private async Task<int?> FindManga(SyncManga m)
+    {
+        var d = await Gql("query($s: LongString, $u: String) { mangas(condition: { sourceId: $s, url: $u }) { nodes { id } } }",
+            new Dictionary<string, object?> { ["s"] = m.Source, ["u"] = m.Url });
+        return d["mangas"]!["nodes"]!.AsArray().FirstOrDefault()?["id"]?.GetValue<int>();
+    }
+
+    private async Task<HashSet<string>> InstalledSources()
+    {
+        var d = await Gql("{ sources { nodes { id } } }");
+        return d["sources"]!["nodes"]!.AsArray().Select(n => n!["id"]!.ToString()).ToHashSet();
+    }
+
+    /// Installs the extensions for sources this computer doesn't have, found by the source's name.
+    private async Task InstallSources(IEnumerable<string> names)
+    {
+        var wanted = names.Where(n => !string.IsNullOrEmpty(n)).Select(n => n.ToLowerInvariant()).ToHashSet();
+        if (wanted.Count == 0) return;
+        var d = await Gql("mutation { fetchExtensions(input: {}) { extensions { pkgName name isInstalled } } }");
+        foreach (var e in d["fetchExtensions"]!["extensions"]!.AsArray())
+        {
+            if (e!["isInstalled"]!.GetValue<bool>()) continue;
+            var name = e["name"]!.GetValue<string>().ToLowerInvariant();
+            if (!wanted.Any(w => name == w || name.EndsWith(": " + w) || name.Contains(w))) continue;
+            try
+            {
+                await Gql("mutation($i: UpdateExtensionInput!) { updateExtension(input: $i) { clientMutationId } }",
+                    new Dictionary<string, object?> { ["i"] = new { id = e["pkgName"]!.GetValue<string>(), patch = new { install = true } } });
+            }
+            catch
+            {
+            }
+        }
+    }
+
+    /// Brings the server to [merged]; what can't be done yet stays pending.
+    private async Task<SyncState> Apply(SyncState merged, SyncState current)
+    {
+        var installed = await InstalledSources();
+        var missing = merged.Manga.Where(kv => kv.Value.InLibrary && !installed.Contains(kv.Value.Source)).Select(kv => kv.Value.SourceName).ToList();
+        if (missing.Count > 0)
+        {
+            await InstallSources(missing);
+            installed = await InstalledSources();
+        }
+
+        // Titles the server doesn't know yet come in as a small backup, read chapters included
+        var toImport = new List<(SyncManga, List<SyncChapter>)>();
+        foreach (var (key, m) in merged.Manga)
+        {
+            if (!m.InLibrary || current.Manga.TryGetValue(key, out var here) && here.InLibrary) continue;
+            if (!installed.Contains(m.Source)) continue;
+            var id = await FindManga(m);
+            if (id != null)
+            {
+                await Gql("mutation($i: Int!) { updateManga(input: { id: $i, patch: { inLibrary: true } }) { clientMutationId } }",
+                    new Dictionary<string, object?> { ["i"] = id });
+                try { await Gql("mutation($i: Int!) { fetchChapters(input: { mangaId: $i }) { clientMutationId } }", new Dictionary<string, object?> { ["i"] = id }); } catch { }
+            }
+            else
+            {
+                var prefix = key + "|";
+                toImport.Add((m, merged.Chapters.Where(kv => kv.Key.StartsWith(prefix)).Select(kv => kv.Value).ToList()));
+            }
+        }
+        if (toImport.Count > 0) await RestoreIntoServer(ProtoBackup.Build(toImport));
+
+        // Now, item by item
+        var (now, mangaIds, chapterIds) = await Current(new SyncState());
+        var manga = new Dictionary<string, SyncManga>(merged.Manga);
+        var chapters = new Dictionary<string, SyncChapter>(merged.Chapters);
+
+        var cats = (await Gql("{ categories { nodes { id name } } }"))["categories"]!["nodes"]!.AsArray()
+            .ToDictionary(c => c!["name"]!.GetValue<string>(), c => c!["id"]!.GetValue<int>());
+
+        foreach (var (key, m) in merged.Manga)
+        {
+            var here = now.Manga.GetValueOrDefault(key);
+            try
+            {
+                if (!m.InLibrary && here?.InLibrary == true && mangaIds.TryGetValue(key, out var rid))
+                {
+                    await Gql("mutation($i: Int!) { updateManga(input: { id: $i, patch: { inLibrary: false } }) { clientMutationId } }",
+                        new Dictionary<string, object?> { ["i"] = rid });
+                    continue;
+                }
+                if (m.InLibrary && here == null)
+                {
+                    manga[key] = m with { Pending = true };
+                    continue;
+                }
+                if (m.InLibrary && here != null && !m.SameCategories(here) && mangaIds.TryGetValue(key, out var id))
+                {
+                    foreach (var name in m.Categories.Where(n => !cats.ContainsKey(n)))
+                    {
+                        var c = await Gql("mutation($n: String!) { createCategory(input: { name: $n }) { category { id } } }",
+                            new Dictionary<string, object?> { ["n"] = name });
+                        cats[name] = c["createCategory"]!["category"]!["id"]!.GetValue<int>();
+                    }
+                    await Gql("mutation($i: Int!, $a: [Int!]) { updateMangaCategories(input: { id: $i, patch: { clearCategories: true, addToCategories: $a } }) { clientMutationId } }",
+                        new Dictionary<string, object?> { ["i"] = id, ["a"] = m.Categories.Select(n => cats[n]).ToArray() });
+                }
+            }
+            catch
+            {
+                manga[key] = m with { Pending = true };
+            }
+        }
+
+        var groups = new Dictionary<(bool Read, bool Bookmark), List<int>>();
+        var pages = new List<(int Id, int Page)>();
+        foreach (var (key, c) in merged.Chapters)
+        {
+            if (!chapterIds.TryGetValue(key, out var local))
+            {
+                var mk = string.Join('|', key.Split('|', 3).Take(2));
+                if (merged.Manga.TryGetValue(mk, out var mm) && mm.InLibrary) chapters[key] = c with { Pending = true };
+                continue;
+            }
+            if (local.Value.Read != c.Read || local.Value.Bookmark != c.Bookmark)
+            {
+                var g = (c.Read, c.Bookmark);
+                if (!groups.TryGetValue(g, out var ids)) groups[g] = ids = new List<int>();
+                ids.Add(local.Id);
+            }
+            if (local.Value.Page != c.Page && !c.Read) pages.Add((local.Id, c.Page));
+        }
+        foreach (var ((read, bookmark), ids) in groups)
+            foreach (var chunk in ids.Chunk(500))
+                await Gql("mutation($ids: [Int!]!, $r: Boolean, $b: Boolean) { updateChapters(input: { ids: $ids, patch: { isRead: $r, isBookmarked: $b } }) { clientMutationId } }",
+                    new Dictionary<string, object?> { ["ids"] = chunk, ["r"] = read, ["b"] = bookmark });
+        foreach (var (id, page) in pages.Take(200))
+            await Gql("mutation($i: Int!, $p: Int!) { updateChapter(input: { id: $i, patch: { lastPageRead: $p } }) { clientMutationId } }",
+                new Dictionary<string, object?> { ["i"] = id, ["p"] = page });
+
+        return new SyncState { Device = Device, UpdatedAt = merged.UpdatedAt, Manga = manga, Chapters = chapters };
+    }
+
+    private System.Threading.Timer? debounce;
+
+    /// Called after a change in the app: syncs a few seconds later, once the changes stop.
+    public void Changed()
+    {
+        debounce?.Dispose();
+        debounce = new System.Threading.Timer(_ => _ = SyncAsync(), null, 8000, Timeout.Infinite);
+    }
+
+    /// One pass: what changed here and on the other devices, merged item by item by the time of each change.
     public async Task SyncAsync()
     {
         if (!IsOn || !await running.WaitAsync(0)) return;
         Busy = true;
         try
         {
-            var state = State();
-            var seen = state["seen"]?.AsObject() ?? new JsonObject();
-            var list = await DriveJson(new HttpRequestMessage(HttpMethod.Get,
-                $"{Api}/files?spaces=appDataFolder&pageSize=100&fields=files(id,name,modifiedTime)"));
-            var files = list["files"]!.AsArray().Select(f => new
-            {
-                Id = f!["id"]!.GetValue<string>(),
-                Name = f["name"]!.GetValue<string>(),
-                Modified = DateTimeOffset.Parse(f["modifiedTime"]!.GetValue<string>()).ToUnixTimeMilliseconds(),
-            }).ToList();
+            var nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            SyncState previous;
+            try { previous = JsonSerializer.Deserialize<SyncState>(File.ReadAllText(StateFile), SyncState.Json) ?? new SyncState(); }
+            catch { previous = new SyncState(); }
 
-            foreach (var file in files.Where(f => f.Name != DeviceFile && f.Name.EndsWith(".tachibk")))
-            {
-                if (file.Modified <= (seen[file.Name]?.GetValue<long>() ?? 0)) continue;
-                using var response = await Drive(new HttpRequestMessage(HttpMethod.Get, $"{Api}/files/{file.Id}?alt=media"));
-                var bytes = await response.Content.ReadAsByteArrayAsync();
-                await RestoreIntoServer(bytes);
-                seen[file.Name] = file.Modified;
-            }
+            var (current, _, _) = await Current(previous);
+            var local = SyncMerge.Local(current, previous, nowMs);
 
-            var backup = await BackupFromServer();
-            var own = files.FirstOrDefault(f => f.Name == DeviceFile);
-            if (own != null)
+            var files = await ListFiles();
+            var ownName = $"torii-state-{Device}.json.gz";
+            var remotes = new List<SyncState>();
+            foreach (var f in files.Where(f => f.Name.StartsWith("torii-state-") && f.Name != ownName))
             {
-                await Drive(new HttpRequestMessage(HttpMethod.Patch, $"{Upload}/files/{own.Id}?uploadType=media")
+                try
                 {
-                    Content = new ByteArrayContent(backup),
-                });
-            }
-            else
-            {
-                var multipart = new MultipartContent("related");
-                multipart.Add(new StringContent(
-                    JsonSerializer.Serialize(new { name = DeviceFile, parents = new[] { "appDataFolder" } }),
-                    Encoding.UTF8, "application/json"));
-                multipart.Add(new ByteArrayContent(backup) { Headers = { ContentType = new MediaTypeHeaderValue("application/octet-stream") } });
-                await Drive(new HttpRequestMessage(HttpMethod.Post, $"{Upload}/files?uploadType=multipart") { Content = multipart });
+                    var st = JsonSerializer.Deserialize<SyncState>(Gunzip(await DownloadFile(f.Id)), SyncState.Json);
+                    if (st != null) remotes.Add(st);
+                }
+                catch
+                {
+                }
             }
 
-            state["seen"] = seen;
+            var merged = SyncMerge.Merge(new[] { local }.Concat(remotes), Device, nowMs);
+            var applied = await Apply(merged, current);
+            File.WriteAllText(StateFile, JsonSerializer.Serialize(applied, SyncState.Json));
+            await UploadFile(ownName, files.FirstOrDefault(f => f.Name == ownName)?.Id, Gzip(JsonSerializer.Serialize(applied, SyncState.Json)));
+
+            await DailyBackup(files);
+
+            var state = State();
             state["last"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             Save(state);
             LastError = null;
@@ -249,12 +492,46 @@ internal sealed class SyncService
         }
     }
 
+    /// A full backup a day in the Drive, the last 3 days kept.
+    private async Task DailyBackup(List<DriveFile> files)
+    {
+        var today = DateTime.Now.ToString("yyyy-MM-dd");
+        var name = $"torii-backup-{today}-{Device}.tachibk";
+        if (files.All(f => f.Name != name)) await UploadFile(name, null, await BackupFromServer(full: true));
+        var oldest = DateTime.Now.AddDays(-3).ToString("yyyy-MM-dd");
+        foreach (var f in files.Where(f => f.Name.StartsWith("torii-backup-")))
+        {
+            var date = f.Name["torii-backup-".Length..][..10];
+            if (string.CompareOrdinal(date, oldest) < 0)
+            {
+                try { await Drive(new HttpRequestMessage(HttpMethod.Delete, $"{Api}/files/{f.Id}")); } catch { }
+            }
+        }
+    }
+
+    public async Task<object> Backups()
+    {
+        var files = await ListFiles();
+        return files.Where(f => f.Name.StartsWith("torii-backup-")).OrderByDescending(f => f.Modified).Select(f =>
+        {
+            var rest = f.Name["torii-backup-".Length..].Replace(".tachibk", "");
+            return new { id = f.Id, date = rest[..10], device = rest.Length > 11 ? rest[11..] : "", modified = f.Modified };
+        }).ToList();
+    }
+
+    public async Task RestoreBackup(string id)
+    {
+        await RestoreIntoServer(await DownloadFile(id));
+        _ = SyncAsync();
+    }
+
     private const string Flags = "{ includeManga: true, includeCategories: true, includeChapters: true, includeTracking: true, " +
                                  "includeHistory: true, includeClientData: false, includeServerSettings: false, includeUserSettings: false }";
 
-    private async Task<byte[]> BackupFromServer()
+    private async Task<byte[]> BackupFromServer(bool full = false)
     {
-        var r = JsonNode.Parse(await server.GraphQL($"mutation {{ createBackup(input: {{ flags: {Flags} }}) {{ url }} }}"))!;
+        var flags = full ? Flags.Replace("includeServerSettings: false", "includeServerSettings: true") : Flags;
+        var r = JsonNode.Parse(await server.GraphQL($"mutation {{ createBackup(input: {{ flags: {flags} }}) {{ url }} }}"))!;
         var url = r["data"]?["createBackup"]?["url"]?.GetValue<string>() ?? throw new InvalidOperationException("Backup do servidor falhou: " + r.ToJsonString());
         return await http.GetByteArrayAsync(url.StartsWith("http") ? url : server.BaseUrl + url);
     }

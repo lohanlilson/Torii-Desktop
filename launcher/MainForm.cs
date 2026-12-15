@@ -15,7 +15,7 @@ internal sealed class MainForm : Form
     private readonly WebView2 web = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(21, 19, 29) };
     private readonly ServerHost server = new();
     private readonly SyncService sync;
-    private readonly System.Windows.Forms.Timer syncTimer = new() { Interval = 15 * 60 * 1000 };
+    private readonly System.Windows.Forms.Timer syncTimer = new() { Interval = 3 * 60 * 1000 };
     private readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(40) };
     private bool closingSynced;
 
@@ -136,6 +136,15 @@ internal sealed class MainForm : Form
                     break;
                 case "syncNow":
                     _ = sync.SyncAsync();
+                    break;
+                case "changed":
+                    sync.Changed();
+                    break;
+                case "backups":
+                    result = await sync.Backups();
+                    break;
+                case "restoreBackup":
+                    await sync.RestoreBackup(msg["backupId"]!.GetValue<string>());
                     break;
                 case "open":
                     OpenExternal(msg["url"]?.GetValue<string>() ?? "");

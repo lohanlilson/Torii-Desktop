@@ -43,7 +43,13 @@ export type Extension = {
   isInstalled: boolean; hasUpdate: boolean; isObsolete: boolean; isNsfw: boolean;
 };
 
+import { sync } from "./host";
+
+// Changes made here go out to the other devices a few seconds later
+const SYNCED = /\b(updateManga|updateMangaCategories|updateChapter|updateChapters)\b/;
+
 export async function gql<T = any>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
+  if (query.trimStart().startsWith("mutation") && SYNCED.test(query)) setTimeout(() => sync.changed(), 0);
   const response = await fetch("/api/graphql", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

@@ -51,6 +51,9 @@ export const sync = {
   signIn: async (): Promise<SyncStatus> => call<SyncStatus>("signIn"),
   signOut: async () => (webview ? call("signOut") : undefined),
   now: async () => (webview ? call("syncNow") : undefined),
+  changed: () => { if (webview) call("changed").catch(() => {}); },
+  backups: async (): Promise<{ id: string; date: string; device: string; modified: number }[]> => (webview ? call("backups") : []),
+  restore: async (backupId: string) => call("restoreBackup", { backupId }),
 };
 
 export const openExternal = (url: string) => (webview ? call("open", { url }) : window.open(url, "_blank"));
