@@ -13,6 +13,8 @@ export type Manga = {
   unreadCount?: number;
   downloadCount?: number;
   sourceId?: string;
+  url?: string;
+  meta?: { key: string; value: string }[];
   source?: { id: string; displayName: string } | null;
   categories?: { nodes: { id: number }[] };
   lastReadChapter?: { lastReadAt: string } | null;
@@ -60,7 +62,7 @@ export async function gql<T = any>(query: string, variables: Record<string, unkn
   return json.data as T;
 }
 
-const MANGA_CARD = `id title thumbnailUrl unreadCount downloadCount inLibrary sourceId
+const MANGA_CARD = `id title thumbnailUrl unreadCount downloadCount inLibrary sourceId meta { key value }
   categories { nodes { id } } lastReadChapter { lastReadAt }`;
 
 export const api = {
@@ -73,7 +75,7 @@ export const api = {
   manga: (id: number) =>
     gql<{ manga: Manga & { chapters: { nodes: Chapter[] } } }>(`query($id: Int!) {
       manga(id: $id) {
-        id title thumbnailUrl author artist description genre status inLibrary unreadCount sourceId
+        id title thumbnailUrl author artist description genre status inLibrary unreadCount sourceId url realUrl meta { key value }
         source { id displayName }
         categories { nodes { id } }
         chapters(orderBy: SOURCE_ORDER, orderByType: DESC) { nodes {
@@ -90,7 +92,7 @@ export const api = {
 
   fetchChapters: (id: number) =>
     gql<{ fetchChapters: { chapters: Chapter[] } }>(`mutation($id: Int!) {
-      fetchChapters(input: { mangaId: $id }) { chapters { id chapterNumber uploadDate } }
+      fetchChapters(input: { mangaId: $id }) { chapters { id name chapterNumber uploadDate isRead lastPageRead sourceOrder mangaId isDownloaded isBookmarked scanlator pageCount } }
     }`, { id }),
 
   setInLibrary: (id: number, inLibrary: boolean) =>
@@ -138,7 +140,7 @@ export const api = {
 
   sourceManga: (source: string, type: "POPULAR" | "LATEST" | "SEARCH", page: number, query?: string) =>
     gql<{ fetchSourceManga: { mangas: Manga[]; hasNextPage: boolean } }>(`mutation($s: LongString!, $t: FetchSourceMangaType!, $p: Int!, $q: String) {
-      fetchSourceManga(input: { source: $s, type: $t, page: $p, query: $q }) { hasNextPage mangas { id title thumbnailUrl inLibrary } }
+      fetchSourceManga(input: { source: $s, type: $t, page: $p, query: $q }) { hasNextPage mangas { id title thumbnailUrl inLibrary sourceId } }
     }`, { s: source, t: type, p: page, q: query ?? null }),
 
   extensions: (refresh = false) =>

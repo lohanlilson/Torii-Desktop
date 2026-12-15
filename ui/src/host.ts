@@ -58,3 +58,12 @@ export const sync = {
 
 export const openExternal = (url: string) => (webview ? call("open", { url }) : window.open(url, "_blank"));
 export const appVersion = async () => (webview ? call<string>("version") : "dev");
+
+/** A Windows notice (bottom right). */
+export const notify = (title: string, text: string) => { if (webview) call("notify", { title, text }).catch(() => {}); };
+
+export const files = {
+  exportBackup: async (): Promise<string | null> => call("exportBackup"),
+  importBackup: async (): Promise<boolean> => call("importBackup"),
+  openBackups: async () => call("openBackups"),
+};

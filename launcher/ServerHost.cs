@@ -13,6 +13,9 @@ internal sealed class ServerHost : IDisposable
     public static readonly string DataDir =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Torii", "data");
 
+    public static readonly string BackupDir =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Torii");
+
     private const string DefaultStore = "https://raw.githubusercontent.com/keiyoushi/extensions/repo/index.min.json";
 
     private Process? process;
@@ -42,6 +45,7 @@ internal sealed class ServerHost : IDisposable
     private void WriteConfig()
     {
         Directory.CreateDirectory(DataDir);
+        Directory.CreateDirectory(BackupDir);
         var conf = new StringBuilder()
             .AppendLine("server.ip = \"127.0.0.1\"")
             .AppendLine($"server.port = {Port}")
@@ -51,6 +55,9 @@ internal sealed class ServerHost : IDisposable
             .AppendLine("server.systemTrayEnabled = false")
             .AppendLine("server.webUIUpdateCheckInterval = 0")
             .AppendLine("server.globalUpdateInterval = 12")
+            .AppendLine($"server.backupPath = \"{BackupDir.Replace('\\', '/')}\"")
+            .AppendLine("server.backupInterval = 1")
+            .AppendLine("server.backupTTL = 7")
             .AppendLine("server.debugLogsEnabled = false");
         File.WriteAllText(Path.Combine(DataDir, "server.conf"), conf.ToString());
     }

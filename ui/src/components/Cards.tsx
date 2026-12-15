@@ -30,7 +30,7 @@ export function MangaCard({ manga, badge, showScore = true, onClick }: {
   const score = useScore(manga.title, [], showScore);
   return (
     <div className="card" onClick={onClick ?? (() => navigate(`/manga/${manga.id}`))}>
-      <Cover src={manga.thumbnailUrl}>
+      <Cover src={manga.meta?.find((m) => m.key === "torii_cover")?.value || manga.thumbnailUrl}>
         {badge}
         {showScore && score ? <span className="star">★ {formatScore(score.score)}</span> : null}
       </Cover>

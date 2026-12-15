@@ -12,7 +12,7 @@ const MANGADEX = { "User-Agent": "Torii (github.com/lohanlilson/Torii)" };
 export const normalize = (t: string) =>
   t.toLowerCase().normalize("NFD").replace(/\p{Mn}+/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
-function levenshtein(a: string, b: string): number {
+export function levenshtein(a: string, b: string): number {
   if (a === b) return 1;
   const prev = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {
@@ -27,7 +27,7 @@ function levenshtein(a: string, b: string): number {
   return 1 - prev[b.length] / Math.max(a.length, b.length, 1);
 }
 
-function sameWork(a: string, b: string) {
+export function sameWork(a: string, b: string) {
   const x = normalize(a), y = normalize(b);
   if (!x || !y) return false;
   if (x === y || levenshtein(x, y) >= 0.88) return true;
@@ -36,7 +36,7 @@ function sameWork(a: string, b: string) {
 }
 
 const STOP = new Set("de da do das dos a o as os e um uma se the of to and an in for with into".split(" "));
-function likeness(title: string, other: string) {
+export function likeness(title: string, other: string) {
   const mine = normalize(title).split(" ").filter((w) => w.length >= 3 && !STOP.has(w));
   const theirs = normalize(other).split(" ").filter((w) => w.length >= 3 && !STOP.has(w));
   if (!mine.length || !theirs.length) return 0;

@@ -6,17 +6,19 @@ import { toast } from "../components/Toast";
 import { Icon } from "../icons";
 import { latestChapter } from "../latest";
 import TopRated from "./TopRated";
+import ForYou from "./ForYou";
 
-const TABS = ["Pesquisar", "Mais avaliados", "Fontes", "Extensões"] as const;
+const TABS = ["Para você", "Pesquisar", "Mais avaliados", "Fontes", "Extensões"] as const;
 
 export default function Browse() {
-  const [tab, setTab] = useState<(typeof TABS)[number]>(() => (sessionStorage.getItem("torii_browse") as any) ?? "Pesquisar");
+  const [tab, setTab] = useState<(typeof TABS)[number]>(() => (sessionStorage.getItem("torii_browse") as any) ?? "Para você");
   const choose = (t: (typeof TABS)[number]) => { setTab(t); sessionStorage.setItem("torii_browse", t); };
   return (
     <div className="page">
       <h1 className="h1"><span className="kanji">探</span> Navegar</h1>
       <div className="tabs">{TABS.map((t) => <button key={t} className={tab === t ? "on" : ""} onClick={() => choose(t)}>{t}</button>)}</div>
-      {tab === "Pesquisar" ? <GlobalSearch /> : tab === "Mais avaliados" ? (
+      {tab === "Para você" ? <ForYou onPick={(title) => { sessionStorage.setItem("torii_q", title); choose("Pesquisar"); }} /> :
+       tab === "Pesquisar" ? <GlobalSearch /> : tab === "Mais avaliados" ? (
         <TopRated onPick={(title) => { sessionStorage.setItem("torii_q", title); choose("Pesquisar"); }} />
       ) : tab === "Fontes" ? <Sources /> : <Extensions />}
     </div>

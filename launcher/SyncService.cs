@@ -528,6 +528,9 @@ internal sealed class SyncService
     private const string Flags = "{ includeManga: true, includeCategories: true, includeChapters: true, includeTracking: true, " +
                                  "includeHistory: true, includeClientData: false, includeServerSettings: false, includeUserSettings: false }";
 
+    public Task<byte[]> FullBackup() => BackupFromServer(full: true);
+    public Task RestoreFile(byte[] backup) => RestoreIntoServer(backup);
+
     private async Task<byte[]> BackupFromServer(bool full = false)
     {
         var flags = full ? Flags.Replace("includeServerSettings: false", "includeServerSettings: true") : Flags;

@@ -13,6 +13,7 @@ export default function Reader() {
   const [bar, setBar] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(0);
+  const [paged, setPaged] = useState(localStorage.getItem("torii_reader") === "paged");
   const box = useRef<HTMLDivElement>(null);
   const markedRead = useRef(false);
   const id = Number(chapterId);
@@ -51,11 +52,28 @@ export default function Reader() {
 
   const go = (c?: Chapter) => c && navigate(`/ler/${mangaId}/${c.id}`, { replace: true });
 
+  const turn = (delta: number) => {
+    if (!pages) return;
+    const p = page + delta;
+    if (p < 0) return go(prevChapter);
+    if (p >= pages.length) {
+      api.setProgress(id, pages.length - 1, true).catch(() => {});
+      return nextChapter ? go(nextChapter) : undefined;
+    }
+    setPage(p);
+    api.setProgress(id, p, p === pages.length - 1 ? true : undefined).catch(() => {});
+  };
+
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const el = box.current;
       if (!el) return;
       if (e.key === "Escape") navigate(`/manga/${mangaId}`);
+      if (paged) {
+        if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") { turn(1); e.preventDefault(); }
+        if (e.key === "ArrowLeft" || e.key === "PageUp") { turn(-1); e.preventDefault(); }
+        return;
+      }
       if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") { el.scrollBy({ top: el.clientHeight * 0.9, behavior: "smooth" }); e.preventDefault(); }
       if (e.key === "ArrowLeft" || e.key === "PageUp") { el.scrollBy({ top: -el.clientHeight * 0.9, behavior: "smooth" }); e.preventDefault(); }
       if (e.key === "n") go(nextChapter);
@@ -63,7 +81,7 @@ export default function Reader() {
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [nextChapter, prevChapter]);
+  }, [nextChapter, prevChapter, paged, page, pages]);
 
   return (
     <div className="reader" ref={box} onScroll={onScroll} onClick={() => setBar(!bar)}>
@@ -73,14 +91,24 @@ export default function Reader() {
           <div style={{ fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{title}</div>
           <div style={{ fontSize: 13, opacity: .7 }}>{current ? `Cap. ${chapterLabel(current)}` : ""}{pages ? ` · ${page + 1}/${pages.length}` : ""}</div>
         </div>
+        <button className="btn" style={{ color: "#eee" }} onClick={() => { const v = !paged; setPaged(v); localStorage.setItem("torii_reader", v ? "paged" : "scroll"); }}>
+          {paged ? "Modo: página" : "Modo: rolagem"}
+        </button>
         <button className="btn" style={{ color: "#eee" }} disabled={!prevChapter} onClick={() => go(prevChapter)}>Anterior</button>
         <button className="btn" style={{ color: "#eee" }} disabled={!nextChapter} onClick={() => go(nextChapter)}>Próximo</button>
       </div>
       <div style={{ height: 56 }} />
       {error ? <div className="end">Não carregou: {error}</div> : null}
       {pages == null && !error ? <div className="spin" /> : null}
-      {pages?.map((p, i) => <img key={p + i} src={p} loading={i < 4 ? "eager" : "lazy"} style={{ minHeight: 300, width: 900 }} alt="" />)}
-      {pages ? (
+      {paged && pages ? (
+        <div style={{ position: "fixed", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}
+          onClick={(e) => { e.stopPropagation(); const x = e.clientX / window.innerWidth; if (x > 0.66) turn(1); else if (x < 0.33) turn(-1); else setBar(!bar); }}>
+          <img src={pages[page]} alt="" style={{ maxHeight: "100vh", maxWidth: "100vw", objectFit: "contain" }} />
+          {pages[page + 1] ? <link rel="preload" as="image" href={pages[page + 1]} /> : null}
+        </div>
+      ) : null}
+      {!paged ? pages?.map((p, i) => <img key={p + i} src={p} loading={i < 4 ? "eager" : "lazy"} style={{ minHeight: 300, width: 900 }} alt="" />) : null}
+      {pages && !paged ? (
         <div className="end" onClick={(e) => e.stopPropagation()}>
           <p>Fim do capítulo {current ? chapterLabel(current) : ""}</p>
           {nextChapter ? <button className="btn primary" onClick={() => go(nextChapter)}>Próximo: Cap. {chapterLabel(nextChapter)}</button>

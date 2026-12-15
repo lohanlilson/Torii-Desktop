@@ -3,7 +3,8 @@ import { api, Chapter } from "../api";
 import { Spinner } from "../components/Cards";
 import { toast } from "../components/Toast";
 import { Icon } from "../icons";
-import { appVersion, inApp, sync, SyncStatus } from "../host";
+import { appVersion, files, inApp, sync, SyncStatus } from "../host";
+import { settings } from "../torii/jobs";
 
 const DAY = 86400000;
 const ms = (v: string | number | undefined) => { const n = Number(v ?? 0); return n < 1e12 ? n * 1000 : n; };
@@ -104,6 +105,22 @@ export default function You() {
         )}
       </div>
 
+      <h2 className="h2" style={{ marginTop: 36 }}>Fontes e atualizações</h2>
+      <hr className="thin" />
+      <Toggle k="autoSwitch" def={true} label="Trocar para a fonte mais avançada" hint="Se uma fonte junta tiver capítulo novo, a obra passa para ela e os capítulos novos já baixam" />
+      <Toggle k="autoJoin" def={false} label="Juntar fontes sozinho" hint="Procura cada obra em todas as fontes e junta com as 3 mais atualizadas. Obras já juntadas ficam como estão" />
+      <Toggle k="autoExtensions" def={true} label="Atualizar extensões sozinho" />
+      <Toggle k="notify" def={true} label="Avisar capítulos novos" hint="Aviso do Windows quando a estante ganha capítulos" />
+
+      <h2 className="h2" style={{ marginTop: 36 }}>Backup em arquivo</h2>
+      <hr className="thin" />
+      <div className="muted">Um backup automático é feito todo dia na pasta Documentos › Torii (os últimos 7 ficam guardados).</div>
+      <div className="row" style={{ marginTop: 12 }}>
+        <button className="btn" disabled={!inApp} onClick={() => files.exportBackup().then((p) => p && toast("Backup salvo"))}>Salvar backup agora</button>
+        <button className="btn" disabled={!inApp} onClick={() => files.importBackup().then((ok) => ok && toast("Backup restaurado"))}>Restaurar de um arquivo</button>
+        <button className="btn" disabled={!inApp} onClick={() => files.openBackups()}>Abrir a pasta de backups</button>
+      </div>
+
       <h2 className="h2" style={{ marginTop: 36 }}>Aparência</h2>
       <hr className="thin" />
       <div className="row">
@@ -136,6 +153,16 @@ function Backups() {
           }}>Restaurar</button>
         </div>
       ))}
+    </div>
+  );
+}
+
+function Toggle({ k, def, label, hint }: { k: Parameters<typeof settings.get>[0]; def: boolean; label: string; hint?: string }) {
+  const [on, setOn] = useState(settings.get(k, def));
+  return (
+    <div className="list-row" onClick={() => { settings.set(k, !on); setOn(!on); }}>
+      <div style={{ flex: 1 }}><div>{label}</div>{hint ? <div className="muted" style={{ fontSize: 13 }}>{hint}</div> : null}</div>
+      <span className={"chip" + (on ? " on" : "")}>{on ? "Ligado" : "Desligado"}</span>
     </div>
   );
 }

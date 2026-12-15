@@ -8,8 +8,13 @@ import Browse from "./pages/Browse";
 import SourcePage from "./pages/Source";
 import You from "./pages/You";
 import { ToastHost } from "./components/Toast";
+import JoinPage from "./pages/Join";
+import CoverPick from "./pages/CoverPick";
+import { useEffect } from "react";
+import { startJobs } from "./torii/jobs";
 
 export default function App() {
+  useEffect(() => { startJobs(); }, []);
   return (
     <div className="shell">
       <aside className="side">
@@ -25,6 +30,9 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Library />} />
           <Route path="/manga/:id" element={<MangaPage />} />
+          <Route path="/manga/:id/juntar" element={<JoinPage mode="join" />} />
+          <Route path="/manga/:id/migrar" element={<JoinPage mode="migrate" />} />
+          <Route path="/manga/:id/capa" element={<CoverPick />} />
           <Route path="/ler/:mangaId/:chapterId" element={<Reader />} />
           <Route path="/atualizacoes" element={<Updates />} />
           <Route path="/navegar" element={<Browse />} />

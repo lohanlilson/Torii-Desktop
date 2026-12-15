@@ -18,6 +18,7 @@ internal sealed class MainForm : Form
     private readonly System.Windows.Forms.Timer syncTimer = new() { Interval = 3 * 60 * 1000 };
     private readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(40) };
     private bool closingSynced;
+    private readonly NotifyIcon tray = new() { Text = "Torii", Visible = true };
 
     private static readonly string Version =
         Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "1.0.0";
@@ -33,6 +34,9 @@ internal sealed class MainForm : Form
             if (icon != null) Icon = new Icon(icon);
         LoadBounds();
         Controls.Add(web);
+        tray.Icon = Icon;
+        tray.BalloonTipClicked += (_, _) => { Show(); WindowState = WindowState == FormWindowState.Minimized ? FormWindowState.Normal : WindowState; Activate(); };
+        tray.DoubleClick += (_, _) => Activate();
         http.DefaultRequestHeaders.UserAgent.ParseAdd($"Torii/{Version} (github.com/lohanlilson/Torii)");
         Shown += async (_, _) => await StartAsync();
         syncTimer.Tick += (_, _) => _ = sync.SyncAsync();
@@ -149,6 +153,44 @@ internal sealed class MainForm : Form
                 case "open":
                     OpenExternal(msg["url"]?.GetValue<string>() ?? "");
                     break;
+                case "notify":
+                    tray.ShowBalloonTip(6000, msg["title"]?.GetValue<string>() ?? "Torii", msg["text"]?.GetValue<string>() ?? "", ToolTipIcon.None);
+                    break;
+                case "exportBackup":
+                {
+                    using var dialog = new SaveFileDialog
+                    {
+                        Title = "Salvar backup do Torii",
+                        Filter = "Backup do Torii (*.tachibk)|*.tachibk",
+                        FileName = $"Torii backup {DateTime.Now:yyyy-MM-dd}.tachibk",
+                        InitialDirectory = ServerHost.BackupDir,
+                    };
+                    if (dialog.ShowDialog(this) == DialogResult.OK)
+                    {
+                        await File.WriteAllBytesAsync(dialog.FileName, await sync.FullBackup());
+                        result = dialog.FileName;
+                    }
+                    break;
+                }
+                case "importBackup":
+                {
+                    using var dialog = new OpenFileDialog
+                    {
+                        Title = "Restaurar backup",
+                        Filter = "Backup do Torii, Mihon ou Tachiyomi (*.tachibk;*.proto.gz)|*.tachibk;*.proto.gz|Todos os arquivos|*.*",
+                        InitialDirectory = ServerHost.BackupDir,
+                    };
+                    result = false;
+                    if (dialog.ShowDialog(this) == DialogResult.OK)
+                    {
+                        await sync.RestoreFile(await File.ReadAllBytesAsync(dialog.FileName));
+                        result = true;
+                    }
+                    break;
+                }
+                case "openBackups":
+                    Process.Start(new ProcessStartInfo(ServerHost.BackupDir) { UseShellExecute = true });
+                    break;
                 case "version":
                     result = Version;
                     break;
@@ -208,6 +250,8 @@ internal sealed class MainForm : Form
             return;
         }
         syncTimer.Stop();
+        tray.Visible = false;
+        tray.Dispose();
         server.Dispose();
     }
 }
