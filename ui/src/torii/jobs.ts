@@ -1,5 +1,5 @@
 // Work that runs on its own while Torii is open, like on the phone.
-import { api, gql, Manga } from "../api";
+import { api, Chapter, gql, Manga } from "../api";
 import { notify } from "../host";
 import { findEverywhere } from "./finder";
 import { links } from "./meta";
@@ -72,7 +72,25 @@ async function newChaptersWatch() {
   } catch { /* server busy */ }
 }
 
-/** A title whose joined source is further ahead moves to it, and its new chapters download. */
+/**
+ * Can this chapter actually be read? Gets its pages and the first image, like a download would. A source that asks
+ * for a captcha or extra clicks fails here.
+ */
+async function readable(chapter: Chapter | undefined): Promise<boolean> {
+  if (!chapter) return false;
+  try {
+    const pages = (await Promise.race([api.pages(chapter.id), wait(45000).then(() => null)]))?.fetchChapterPages.pages;
+    if (!pages?.length) return false;
+    const r = await fetch(pages[0]);
+    return r.ok && !(r.headers.get("content-type") ?? "").includes("html");
+  } catch { return false; }
+}
+
+/**
+ * A title whose joined source is further ahead (or whose own source blocks reading, with a captcha or extra clicks)
+ * moves to a joined source that lets the chapters be read, and its new chapters download. A joined source that blocks
+ * too is skipped for the next one; with none, nothing changes.
+ */
 async function switchAhead() {
   if (!settings.get("autoSwitch", true)) return;
   let mangas: Manga[];
@@ -83,7 +101,12 @@ async function switchAhead() {
       if (!ids.length) continue;
       const current = (await api.manga(m.id)).manga;
       const own = plausibleLatest(current.chapters.nodes) ?? -1;
-      let best: { id: number; latest: number; name: string } | null = null;
+      const pending = current.chapters.nodes
+        .filter((c) => !c.isRead && !c.isDownloaded && c.chapterNumber >= 0 && c.chapterNumber <= own)
+        .sort((a, b) => b.chapterNumber - a.chapterNumber)[0];
+      const blocked = !!pending && !(await readable(pending));
+
+      const candidates: { id: number; latest: number; name: string; chapters: Chapter[] }[] = [];
       for (const id of ids) {
         const chapters = (await api.fetchChapters(id).catch(() => null))?.fetchChapters.chapters;
         if (!chapters?.length) continue;
@@ -91,13 +114,29 @@ async function switchAhead() {
         if (looksLikeNovel(joined.title, current.title)) continue;
         const latest = plausibleLatest(chapters);
         if (latest == null || !plausibleNextTo(latest, own)) continue;
-        if (latest > (best?.latest ?? own)) best = { id, latest, name: joined.source?.displayName ?? "" };
+        candidates.push({ id, latest, name: joined.source?.displayName ?? "", chapters });
       }
-      if (!best || best.latest < own + 1) continue;
-      const { newChapters } = await migrate(m.id, best.id);
-      const unread = newChapters.filter((c) => !c.isRead).map((c) => c.id);
+      candidates.sort((a, b) => b.latest - a.latest);
+
+      const need = blocked ? pending!.chapterNumber : own + 1;
+      let best: (typeof candidates)[number] | null = null;
+      for (const c of candidates.filter((x) => x.latest >= need)) {
+        const test = blocked && c.latest < own + 1
+          ? c.chapters.find((x) => x.chapterNumber === pending!.chapterNumber)
+          : c.chapters.filter((x) => x.chapterNumber >= 0 && x.chapterNumber <= c.latest).sort((a, b) => b.chapterNumber - a.chapterNumber)[0];
+        if (await readable(test)) { best = c; break; }
+      }
+      if (!best) continue;
+
+      await migrate(m.id, best.id);
+      // The new chapters, and the ones the old source blocked, download from the new one
+      const from = blocked ? pending!.chapterNumber : own + 0.0001;
+      const moved = (await api.manga(best.id)).manga.chapters.nodes;
+      const unread = moved.filter((c) => !c.isRead && !c.isDownloaded && c.chapterNumber >= from && c.chapterNumber <= best!.latest).map((c) => c.id);
       if (unread.length) await api.download(unread).catch(() => {});
-      notify(current.title, `Trocado para ${best.name}: ${unread.length} capítulo(s) novo(s)`);
+      notify(current.title, blocked
+        ? `${current.source?.displayName ?? "A fonte"} bloqueou a leitura; trocado para ${best.name}`
+        : `Trocado para ${best.name}: ${unread.length} capítulo(s) novo(s)`);
       await wait(2000);
     } catch { /* next time */ }
   }

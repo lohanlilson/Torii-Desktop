@@ -1,5 +1,9 @@
 # Novidades do Torii para Windows
 
+## 1.5.0
+- Fonte que bloqueia a leitura (captcha, cliques extras): o Torii testa se o capítulo realmente abre e, se não abrir, passa a obra para uma fonte juntada que libere e baixa o capítulo de lá
+- A troca para a fonte mais adiantada agora só acontece se essa fonte deixar ler; se ela também bloquear, tenta a próxima, e se nenhuma liberar, nada muda
+
 ## 1.4.2
 - O aviso de capítulos novos da Estante agora conta só a aba aberta; novidades em outras abas (como Concluídos) aparecem logo abaixo, com atalho para a aba
 
