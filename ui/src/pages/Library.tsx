@@ -32,8 +32,14 @@ export default function Library() {
     return sorted;
   }, [mangas, cat, query, sort, cats]);
 
-  const newCount = (mangas ?? []).reduce((s, m) => s + (m.unreadCount ?? 0), 0);
-  const withNew = (mangas ?? []).filter((m) => (m.unreadCount ?? 0) > 0).length;
+  // Counts the tab on screen (all of them under "Todas"); news in the other tabs come apart, with a shortcut
+  const inCat = (m: Manga, id: number) => id === 0 ? !m.categories?.nodes.length : !!m.categories?.nodes.some((c) => c.id === id);
+  const onScreen = cat != null && cats.length > 1 ? (mangas ?? []).filter((m) => inCat(m, cat)) : (mangas ?? []);
+  const newCount = onScreen.reduce((s, m) => s + (m.unreadCount ?? 0), 0);
+  const withNew = onScreen.filter((m) => (m.unreadCount ?? 0) > 0).length;
+  const otherTabs = cat != null && cats.length > 1
+    ? cats.filter((c) => c.id !== cat).map((c) => ({ c, n: (mangas ?? []).filter((m) => inCat(m, c.id)).reduce((s, m) => s + (m.unreadCount ?? 0), 0) })).filter((x) => x.n > 0)
+    : [];
 
   const update = async () => {
     await api.updateLibrary();
@@ -54,7 +60,13 @@ export default function Library() {
         </select>
         <button className="btn" onClick={update}><Icon.Sync width={18} /> Atualizar</button>
       </div>
-      <div className="sub"><Icon.Bell width={18} color="var(--accent)" /> {newCount} capítulos novos em {withNew} títulos</div>
+      <div className="sub"><Icon.Bell width={18} color="var(--accent)" /> {newCount === 0 ? "Tudo em dia na sua estante" : withNew === 1 ? `${newCount} ${newCount === 1 ? "capítulo novo" : "capítulos novos"} em 1 título` : `${newCount} capítulos novos em ${withNew} títulos`}</div>
+      {otherTabs.map(({ c, n }) => (
+        <div key={c.id} className="sub" style={{ color: "var(--accent)", cursor: "pointer", fontWeight: 600 }}
+          onClick={() => { setCat(c.id); sessionStorage.setItem("torii_cat", String(c.id)); }}>
+          + {n} {n === 1 ? "capítulo novo" : "capítulos novos"} em {c.id === 0 ? "Sem categoria" : c.name} ›
+        </div>
+      ))}
       <hr className="rule" />
       {mangas == null ? <Spinner /> : mangas.length === 0 ? (
         <div className="empty">Sua estante está vazia. Procure obras em Navegar ou entre com o Google em Você para trazer a estante do celular.</div>
