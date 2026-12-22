@@ -82,7 +82,7 @@ export default function JoinPage({ mode }: { mode: "join" | "migrate" }) {
   };
 
   return (
-    <div className="page">
+    <div className="page narrow">
       <button className="btn" onClick={() => navigate(-1)}><Icon.Back width={18} /> Voltar</button>
       <h1 className="h1" style={{ marginTop: 18, fontSize: 34 }}>{mode === "join" ? "Juntar com outra fonte" : "Migrar"}</h1>
       <div className="sub">{manga?.title} · aqui até o cap. {fmt(own)}</div>

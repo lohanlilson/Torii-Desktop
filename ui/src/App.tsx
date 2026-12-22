@@ -1,4 +1,4 @@
-import { NavLink, Route, Routes } from "react-router-dom";
+import { NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { Icon } from "./icons";
 import Library from "./pages/Library";
 import MangaPage from "./pages/Manga";
@@ -11,23 +11,26 @@ import { ToastHost } from "./components/Toast";
 import { UpdateBanner } from "./components/UpdateBanner";
 import JoinPage from "./pages/Join";
 import CoverPick from "./pages/CoverPick";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { useEffect } from "react";
 import { startJobs } from "./torii/jobs";
 
 export default function App() {
+  const { pathname } = useLocation();
   useEffect(() => { startJobs(); }, []);
   return (
     <div className="shell">
       <aside className="side">
-        <div className="brand"><Icon.Torii width={26} height={26} /> TORII</div>
+        <div className="brand"><Icon.Torii width={26} height={26} /> <span>TORII</span></div>
         <nav className="nav">
-          <NavLink to="/" end><Icon.Shelf /> Estante</NavLink>
-          <NavLink to="/atualizacoes"><Icon.Bell /> Atualizações</NavLink>
-          <NavLink to="/navegar"><Icon.Compass /> Navegar</NavLink>
-          <NavLink to="/voce"><Icon.User /> Você</NavLink>
+          <NavLink to="/" end title="Estante"><Icon.Shelf /> <span>Estante</span></NavLink>
+          <NavLink to="/atualizacoes" title="Atualizações"><Icon.Bell /> <span>Atualizações</span></NavLink>
+          <NavLink to="/navegar" title="Navegar"><Icon.Compass /> <span>Navegar</span></NavLink>
+          <NavLink to="/voce" title="Você"><Icon.User /> <span>Você</span></NavLink>
         </nav>
       </aside>
       <main className="main" id="main">
+        <ErrorBoundary key={pathname}>
         <Routes>
           <Route path="/" element={<Library />} />
           <Route path="/manga/:id" element={<MangaPage />} />
@@ -40,6 +43,7 @@ export default function App() {
           <Route path="/fonte/:id" element={<SourcePage />} />
           <Route path="/voce" element={<You />} />
         </Routes>
+        </ErrorBoundary>
       </main>
       <ToastHost />
       <UpdateBanner />

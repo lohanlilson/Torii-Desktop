@@ -1,5 +1,10 @@
 # Novidades do Torii para Windows
 
+## 1.6.1
+- Um erro em uma tela não deixa mais o Torii inteiro em branco: o menu continua e dá para tentar de novo
+- As capas aproveitam toda a largura em monitores grandes
+- Em janela pequena, o menu mostra só os ícones e sobra mais espaço para as capas
+
 ## 1.6.0
 - Instalação sem pergunta de pasta, e botão para entrar com o Google direto na Estante vazia
 - Abas da Estante sincronizadas: aba criada, removida ou reordenada no celular fica igual nos outros aparelhos

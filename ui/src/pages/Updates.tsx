@@ -18,7 +18,7 @@ export default function Updates() {
   }
 
   return (
-    <div className="page">
+    <div className="page narrow">
       <h1 className="h1"><span className="kanji">新</span> Atualizações</h1>
       <div className="sub">Capítulos novos das obras da estante</div>
       <hr className="rule" />

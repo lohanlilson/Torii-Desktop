@@ -26,7 +26,8 @@ input:focus { border-color: var(--accent); }
 .nav a.active::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; background: var(--accent); }
 .nav .badge { margin-left: auto; font-size: 12px; background: var(--accent); color: var(--on-accent); padding: 0 7px; }
 .main { flex: 1; overflow-y: auto; }
-.page { padding: 32px 40px 80px; max-width: 1400px; }
+.page { padding: 32px 40px 80px; max-width: 2400px; margin: 0 auto; }
+.page.narrow { max-width: 1400px; }
 
 .h1 { font: 700 44px/1.1 var(--display); margin: 0 0 6px; display: flex; align-items: baseline; gap: 14px; }
 .h1 .kanji { color: var(--accent); font-size: 34px; }
@@ -87,3 +88,20 @@ input:focus { border-color: var(--accent); }
 .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 10px 18px; z-index: 99; }
 .avatar-pick { padding: 3px; border-radius: 50%; border: 3px solid transparent; background: transparent; cursor: pointer; }
 .avatar-pick[data-on="true"] { border-color: var(--accent); }
+
+/* Big screens: more and slightly larger covers per row */
+@media (min-width: 1700px) { .grid { grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); } }
+
+/* Small window: the menu keeps only the icons, leaving the room to the covers */
+@media (max-width: 1150px) {
+  .side { width: 68px; }
+  .side span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .brand { padding: 0 0 28px; justify-content: center; }
+  .nav a { justify-content: center; padding: 14px 0; }
+  .page { padding: 24px 24px 60px; }
+  .rail { gap: 18px; }
+  .page > .row > input { width: 170px; }
+  .cats { min-width: 112px; }
+  .cats button { font-size: 15px; padding: 6px 8px; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 18px 14px; }
+}

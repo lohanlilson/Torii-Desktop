@@ -64,7 +64,7 @@ export default function MangaPage() {
   }, [manga?.id]);
   const next = useMemo(() => [...chapters].reverse().find((c) => !c.isRead), [chapters]);
 
-  if (!manga) return <div className="page"><Spinner /></div>;
+  if (!manga) return <div className="page narrow"><Spinner /></div>;
 
   const refresh = async () => {
     setBusy(true);
@@ -95,7 +95,7 @@ export default function MangaPage() {
   const list = showAll ? chapters : chapters.slice(0, 120);
 
   return (
-    <div className="page" style={style}>
+    <div className="page narrow" style={style}>
       <button className="btn" onClick={() => navigate(-1)}><Icon.Back width={18} /> Voltar</button>
       <div className="row" style={{ alignItems: "flex-start", gap: 36, marginTop: 24 }}>
         <div style={{ width: 230, flex: "none" }}><Cover src={cover} /></div>

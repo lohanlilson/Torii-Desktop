@@ -56,7 +56,7 @@ export default function You() {
   };
 
   return (
-    <div className="page">
+    <div className="page narrow">
       <h1 className="h1"><span className="kanji">私</span> Você</h1>
       <hr className="rule" />
       <div className="panel" style={{ display: "flex", alignItems: "center", gap: 18, cursor: "pointer", marginBottom: 22 }} onClick={() => setEditing(!editing)}>
