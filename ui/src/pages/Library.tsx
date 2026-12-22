@@ -2,12 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import { api, Category, Manga } from "../api";
 import { MangaCard, Spinner } from "../components/Cards";
 import { Icon } from "../icons";
+import { sync } from "../host";
 import { toast } from "../components/Toast";
 
 export default function Library() {
   const [mangas, setMangas] = useState<Manga[] | null>(null);
   const [cats, setCats] = useState<Category[]>([]);
   const [cat, setCat] = useState<number | null>(() => Number(sessionStorage.getItem("torii_cat")) || null);
+  const [online, setOnline] = useState(false);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState(() => localStorage.getItem("torii_sort") ?? "unread");
 
@@ -16,7 +18,19 @@ export default function Library() {
     setCats(d.categories.nodes.filter((c) => c.id !== 0 || d.mangas.nodes.some((m) => !m.categories?.nodes.length)));
   }).catch((e) => { toast(String(e.message ?? e)); setMangas([]); });
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); sync.status().then((s) => setOnline(s.on)).catch(() => {}); }, []);
+
+  // Just signed in: the shelf shows up as the sync brings it
+  const empty = mangas?.length === 0;
+  useEffect(() => {
+    if (!empty || !online) return;
+    const t = setInterval(load, 5000);
+    return () => clearInterval(t);
+  }, [empty, online]);
+
+  const signIn = async () => {
+    try { setOnline((await sync.signIn()).on); } catch (e: any) { toast("Não foi possível entrar: " + e.message); }
+  };
 
   const shown = useMemo(() => {
     let list = mangas ?? [];
@@ -69,7 +83,11 @@ export default function Library() {
       ))}
       <hr className="rule" />
       {mangas == null ? <Spinner /> : mangas.length === 0 ? (
-        <div className="empty">Sua estante está vazia. Procure obras em Navegar ou entre com o Google em Você para trazer a estante do celular.</div>
+        <div className="empty">
+          {online ? "Conta Google conectada. Sua estante aparece aqui em instantes, se já houver uma sincronizada." : "Sua estante está vazia. Já usa o Torii? Entre com o Google para trazer sua estante e os capítulos lidos."}
+          {!online ? <div style={{ marginTop: 16 }}><button className="btn primary" onClick={signIn}>Entrar com o Google</button></div> : null}
+          <div style={{ marginTop: 12 }}>Ou procure obras em Navegar.</div>
+        </div>
       ) : (
         <div className="rail">
           {cats.length > 1 ? (

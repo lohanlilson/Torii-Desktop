@@ -77,7 +77,7 @@ internal sealed class SyncService
     {
         var p = LoadProfile();
         if (p.At != 0) return;
-        StoreProfile(new SyncProfile { Name = string.IsNullOrWhiteSpace(name) ? p.Name : name, Avatar = "google", At = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() });
+        StoreProfile(new SyncProfile { Name = string.IsNullOrWhiteSpace(name) ? p.Name : name, Avatar = "google", At = 1 }); // any edit made on a device wins over this
     }
 
     public object Status()
@@ -446,6 +446,8 @@ internal sealed class SyncService
             }
         }
 
+        if (merged.Tabs is { At: > 0 } tabs) await ApplyTabs(tabs, merged);
+
         var groups = new Dictionary<(bool Read, bool Bookmark), List<int>>();
         var pages = new List<(int Id, int Page)>();
         foreach (var (key, c) in merged.Chapters)
@@ -475,6 +477,36 @@ internal sealed class SyncService
         return new SyncState { Device = Device, UpdatedAt = merged.UpdatedAt, Manga = manga, Chapters = chapters };
     }
 
+    /// Creates, removes and orders the shelf's tabs like on the phone; one that still has titles in it stays.
+    private async Task ApplyTabs(SyncTabs tabs, SyncState merged)
+    {
+        async Task<List<(int Id, string Name)>> Now() =>
+            (await Gql("{ categories(orderBy: ORDER) { nodes { id name } } }"))["categories"]!["nodes"]!.AsArray()
+                .Select(c => (c!["id"]!.GetValue<int>(), c["name"]!.GetValue<string>())).Where(c => c.Item1 != 0).ToList();
+        try
+        {
+            var have = await Now();
+            var used = merged.Manga.Values.Where(m => m.InLibrary).SelectMany(m => m.Categories).ToHashSet();
+            var wanted = tabs.Names.Concat(have.Select(c => c.Name).Where(n => used.Contains(n) && !tabs.Names.Contains(n))).ToList();
+            if (have.Select(c => c.Name).SequenceEqual(wanted)) return;
+            foreach (var name in tabs.Names.Where(n => have.All(c => c.Name != n)))
+                await Gql("mutation($n: String!) { createCategory(input: { name: $n }) { category { id } } }", new Dictionary<string, object?> { ["n"] = name });
+            foreach (var c in have.Where(c => !wanted.Contains(c.Name)))
+                await Gql("mutation($i: Int!) { deleteCategory(input: { categoryId: $i }) { clientMutationId } }", new Dictionary<string, object?> { ["i"] = c.Id });
+            var ids = await Now();
+            for (var i = 0; i < wanted.Count; i++)
+            {
+                var id = ids.FirstOrDefault(c => c.Name == wanted[i]).Id;
+                if (id != 0) await Gql("mutation($i: Int!, $p: Int!) { updateCategoryOrder(input: { id: $i, position: $p }) { clientMutationId } }",
+                    new Dictionary<string, object?> { ["i"] = id, ["p"] = i + 1 });
+            }
+        }
+        catch
+        {
+            // the tabs are cosmetic: tried again on the next pass
+        }
+    }
+
     private System.Threading.Timer? debounce;
 
     /// Called after a change in the app: syncs a few seconds later, once the changes stop.
@@ -497,6 +529,7 @@ internal sealed class SyncService
         {
             Version = s.Version,
             Profile = s.Profile,
+            Tabs = s.Tabs,
             Manga = new SortedDictionary<string, SyncManga>(s.Manga, StringComparer.Ordinal).ToDictionary(),
             Chapters = new SortedDictionary<string, SyncChapter>(s.Chapters, StringComparer.Ordinal).ToDictionary(),
         };
@@ -549,6 +582,7 @@ internal sealed class SyncService
                 }
             }
             var nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var fresh = !File.Exists(StateFile);
             SyncState previous;
             try { previous = JsonSerializer.Deserialize<SyncState>(File.ReadAllText(StateFile), SyncState.Json) ?? new SyncState(); }
             catch { previous = new SyncState(); }
@@ -560,7 +594,7 @@ internal sealed class SyncService
             var seen = Fingerprint(files);
             var ownName = $"torii-state-{Device}.json.gz";
             var remotes = new List<SyncState>();
-            foreach (var f in files.Where(f => f.Name.StartsWith("torii-state-") && f.Name != ownName))
+            foreach (var f in files.Where(f => f.Name.StartsWith("torii-state-") && (fresh || f.Name != ownName))) // reinstalled: its own old copy counts too
             {
                 try
                 {
@@ -576,6 +610,7 @@ internal sealed class SyncService
             var applied = await Apply(merged, current);
             if (merged.Profile != null && merged.Profile.At > LoadProfile().At) StoreProfile(merged.Profile);
             applied.Profile = merged.Profile;
+            applied.Tabs = merged.Tabs;
             File.WriteAllText(StateFile, JsonSerializer.Serialize(applied, SyncState.Json));
             // Sent only when something changed, so the devices don't keep waking each other up
             var own = files.FirstOrDefault(f => f.Name == ownName);
@@ -589,7 +624,8 @@ internal sealed class SyncService
             state["seen"] = seen;
             Save(state);
 
-            await DailyBackup(files);
+            // Never an empty backup from a computer just set up
+            if (!fresh && current.Manga.Values.Any(m => m.InLibrary)) await DailyBackup(files);
 
             state = State();
             state["last"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();

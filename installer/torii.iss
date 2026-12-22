@@ -10,6 +10,7 @@ AppVersion={#MyAppVersion}
 AppPublisher=Lohan Lilson S. Lopes
 AppPublisherURL=https://lohanlilson.github.io/torii/
 DefaultDirName={localappdata}\Programs\Torii
+DisableDirPage=yes
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputDir=..\out

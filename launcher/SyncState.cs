@@ -12,6 +12,7 @@ internal sealed class SyncState
     public Dictionary<string, SyncManga> Manga { get; set; } = new();
     public Dictionary<string, SyncChapter> Chapters { get; set; } = new();
     public SyncProfile? Profile { get; set; }
+    public SyncTabs? Tabs { get; set; }
 
     public static readonly JsonSerializerOptions Json = new()
     {
@@ -25,6 +26,13 @@ internal sealed record SyncProfile
 {
     public string Name { get; init; } = "";
     public string Avatar { get; init; } = "";
+    public long At { get; init; }
+}
+
+/// The shelf's tabs, in order; the newest edit wins. They are arranged on the phone, this computer follows.
+internal sealed record SyncTabs
+{
+    public List<string> Names { get; init; } = new();
     public long At { get; init; }
 }
 
@@ -102,7 +110,7 @@ internal static class SyncMerge
             else
                 chapters[key] = c with { At = now };
         }
-        return new SyncState { Device = current.Device, UpdatedAt = now, Manga = manga, Chapters = chapters, Profile = current.Profile };
+        return new SyncState { Device = current.Device, UpdatedAt = now, Manga = manga, Chapters = chapters, Profile = current.Profile, Tabs = previous.Tabs };
     }
 
     /// Every item from whichever side changed it last.
@@ -134,8 +142,9 @@ internal static class SyncMerge
                 else if (c.At > have.At) chapters[key] = c with { Pending = false, Name = string.IsNullOrEmpty(c.Name) ? have.Name : c.Name };
             }
         }
+        var tabs = states.Select(x => x.Tabs).Where(x => x != null).OrderByDescending(x => x!.At).FirstOrDefault();
         var profile = states.Select(x => x.Profile).Where(x => x != null).OrderByDescending(x => x!.At).FirstOrDefault();
-        return new SyncState { Device = device, UpdatedAt = now, Manga = manga, Chapters = chapters, Profile = profile };
+        return new SyncState { Device = device, UpdatedAt = now, Manga = manga, Chapters = chapters, Profile = profile, Tabs = tabs };
     }
 }
 

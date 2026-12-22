@@ -1,5 +1,11 @@
 # Novidades do Torii para Windows
 
+## 1.6.0
+- Instalação sem pergunta de pasta, e botão para entrar com o Google direto na Estante vazia
+- Abas da Estante sincronizadas: aba criada, removida ou reordenada no celular fica igual nos outros aparelhos
+- Reinstalou? Ao entrar com o Google, a estante que já estava sincronizada volta, e um aparelho recém-instalado não envia mais backup vazio
+- O nome e o avatar que você escolheu não são mais trocados pelos do Google ao entrar em um aparelho novo
+
 ## 1.5.0
 - Fonte que bloqueia a leitura (captcha, cliques extras): o Torii testa se o capítulo realmente abre e, se não abrir, passa a obra para uma fonte juntada que libere e baixa o capítulo de lá
 - A troca para a fonte mais adiantada agora só acontece se essa fonte deixar ler; se ela também bloquear, tenta a próxima, e se nenhuma liberar, nada muda
