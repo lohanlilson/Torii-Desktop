@@ -1,5 +1,8 @@
 # Novidades do Torii para Windows
 
+## 1.8.1
+- "Para você" não sugere mais obras que já estão na sua estante com o nome em outro idioma
+
 ## 1.8.0
 - O leitor segue sozinho para a fonte juntada: quando os capítulos desta fonte acabam, o próximo vem da fonte que está à frente, com o nome dela
 - Atualizações agrupadas: uma linha por obra no dia, como "56 capítulos novos · 171 a 226". Toque para ver os capítulos

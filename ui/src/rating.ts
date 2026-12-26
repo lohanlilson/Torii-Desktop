@@ -146,10 +146,25 @@ async function muSearch(search: string, accept: (hit: string) => boolean): Promi
   return null;
 }
 
-async function viaTranslation(title: string): Promise<Score | null> {
+/** A title in English, by the translator; null when it's the same or there's none. */
+export async function toEnglish(title: string): Promise<string | null> {
   const r = await hostJson("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=en&dt=t&q=" + encodeURIComponent(title));
   const english = (r?.[0] ?? []).map((p: any) => p?.[0] ?? "").join("").trim();
-  if (!english || normalize(english) === normalize(title)) return null;
+  return !english || normalize(english) === normalize(title) ? null : english;
+}
+
+/** The title on MangaUpdates, among the authors' works, closest to the English one. */
+export async function authorTitle(authors: string[], english: string): Promise<string | null> {
+  const names = [...new Set(authors.flatMap((a) => a.split(/[,/&;]/)).map((a) => a.trim())
+    .filter((a) => a.length >= 3 && !/desconhecid|unknown/i.test(a)))].slice(0, 2);
+  const works = (await Promise.all(names.map(authorWorks))).flatMap((w) => [...(w?.values() ?? [])]);
+  const best = works.map((t) => [t, likeness(english, t)] as const).sort((x, y) => y[1] - x[1])[0];
+  return best && best[1] >= 0.6 ? best[0] : null;
+}
+
+async function viaTranslation(title: string): Promise<Score | null> {
+  const english = await toEnglish(title);
+  if (!english) return null;
   return muSearch(english, (n) => sameWork(n, english) || (likeness(english, n) >= 0.75 && likeness(n, english) >= 0.6));
 }
 
