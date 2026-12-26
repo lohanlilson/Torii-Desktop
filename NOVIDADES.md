@@ -1,5 +1,9 @@
 # Novidades do Torii para Windows
 
+## 1.6.2
+- A fonte Animy saiu do Torii: mostrava os capítulos, mas eles não abriam. Obras juntadas com ela são separadas sozinhas
+- O repositório de extensões mudou de endereço: o Torii passa a usar o novo, para continuar instalando e atualizando as fontes
+
 ## 1.6.1
 - Um erro em uma tela não deixa mais o Torii inteiro em branco: o menu continua e dá para tentar de novo
 - As capas aproveitam toda a largura em monitores grandes

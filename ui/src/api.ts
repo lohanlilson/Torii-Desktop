@@ -45,6 +45,7 @@ export type Extension = {
   isInstalled: boolean; hasUpdate: boolean; isObsolete: boolean; isNsfw: boolean;
 };
 
+import { isRemovedExtension, isRemovedSource } from "./torii/removed";
 import { sync } from "./host";
 
 // Changes made here go out to the other devices a few seconds later
@@ -136,7 +137,8 @@ export const api = {
 
   updateLibrary: () => gql(`mutation { updateLibrary(input: {}) { clientMutationId } }`),
 
-  sources: () => gql<{ sources: { nodes: Source[] } }>(`{ sources { nodes { id name displayName lang iconUrl supportsLatest isNsfw } } }`),
+  sources: () => gql<{ sources: { nodes: Source[] } }>(`{ sources { nodes { id name displayName lang iconUrl supportsLatest isNsfw } } }`)
+    .then((d) => ({ sources: { nodes: d.sources.nodes.filter((s) => !isRemovedSource(s.id)) } })),
 
   sourceManga: (source: string, type: "POPULAR" | "LATEST" | "SEARCH", page: number, query?: string) =>
     gql<{ fetchSourceManga: { mangas: Manga[]; hasNextPage: boolean } }>(`mutation($s: LongString!, $t: FetchSourceMangaType!, $p: Int!, $q: String) {
@@ -146,9 +148,9 @@ export const api = {
   extensions: (refresh = false) =>
     refresh
       ? gql<{ fetchExtensions: { extensions: Extension[] } }>(`mutation { fetchExtensions(input: {}) { extensions {
-          pkgName name lang iconUrl versionName isInstalled hasUpdate isObsolete isNsfw } } }`).then((d) => d.fetchExtensions.extensions)
+          pkgName name lang iconUrl versionName isInstalled hasUpdate isObsolete isNsfw } } }`).then((d) => d.fetchExtensions.extensions.filter((e) => e.isInstalled || !isRemovedExtension(e.pkgName)))
       : gql<{ extensions: { nodes: Extension[] } }>(`{ extensions { nodes {
-          pkgName name lang iconUrl versionName isInstalled hasUpdate isObsolete isNsfw } } }`).then((d) => d.extensions.nodes),
+          pkgName name lang iconUrl versionName isInstalled hasUpdate isObsolete isNsfw } } }`).then((d) => d.extensions.nodes.filter((e) => e.isInstalled || !isRemovedExtension(e.pkgName))),
 
   extension: (pkgName: string, patch: { install?: boolean; update?: boolean; uninstall?: boolean }) =>
     gql(`mutation($input: UpdateExtensionInput!) { updateExtension(input: $input) { clientMutationId } }`,

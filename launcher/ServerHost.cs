@@ -16,7 +16,7 @@ internal sealed class ServerHost : IDisposable
     public static readonly string BackupDir =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Torii");
 
-    private const string DefaultStore = "https://raw.githubusercontent.com/keiyoushi/extensions/repo/index.min.json";
+    private const string DefaultStore = "https://raw.githubusercontent.com/keiyoushi/extensions/repo/index.pb";
 
     private Process? process;
     public int Port { get; private set; } = 4567;
@@ -117,14 +117,22 @@ internal sealed class ServerHost : IDisposable
         await AddDefaultStoreOnce();
     }
 
+    /// Adds the extensions repository once, and moves whoever has its old address (gone) to the new one.
     private async Task AddDefaultStoreOnce()
     {
-        var flag = Path.Combine(DataDir, ".torii-store");
+        var flag = Path.Combine(DataDir, ".torii-store2");
         if (File.Exists(flag)) return;
         try
         {
+            // Errors come inside the answer, so the list is read back before calling it done
             await GraphQL("mutation($u: String!) { addExtensionStore(input: { indexUrl: $u }) { clientMutationId } }",
                 new Dictionary<string, object?> { ["u"] = DefaultStore });
+            var answer = System.Text.Json.Nodes.JsonNode.Parse(await GraphQL("{ extensionStores { nodes { indexUrl } } }"));
+            var urls = answer?["data"]?["extensionStores"]?["nodes"]?.AsArray().Select(n => n!["indexUrl"]!.GetValue<string>()).ToList();
+            if (urls == null || !urls.Contains(DefaultStore)) return;
+            foreach (var old in urls.Where(u => u.Contains("keiyoushi/extensions") && (u.EndsWith("/repo.json") || u.EndsWith("/index.min.json"))))
+                await GraphQL("mutation($u: String!) { removeExtensionStore(input: { indexUrl: $u }) { clientMutationId } }",
+                    new Dictionary<string, object?> { ["u"] = old });
             File.WriteAllText(flag, "ok");
         }
         catch

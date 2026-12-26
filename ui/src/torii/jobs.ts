@@ -4,6 +4,7 @@ import { notify } from "../host";
 import { findEverywhere } from "./finder";
 import { links } from "./meta";
 import { migrate } from "./migrate";
+import { isRemovedExtension, isRemovedSource } from "./removed";
 import { looksLikeNovel, plausibleLatest, plausibleNextTo } from "./progress";
 
 export const settings = {
@@ -22,6 +23,7 @@ export function startJobs() {
   if (started) return;
   started = true;
   setTimeout(firstRun, 4000);
+  setTimeout(removedSources, 10000);
   setTimeout(extensionsUpdate, 20000);
   setInterval(extensionsUpdate, 6 * 3600 * 1000);
   setTimeout(newChaptersWatch, 60000);
@@ -34,18 +36,37 @@ export function startJobs() {
 
 /** First time: download new chapters on their own, and the usual extensions. */
 async function firstRun() {
-  if (localStorage.getItem("torii_first_run")) return;
+  if (localStorage.getItem("torii_first_run2")) return;
   try {
     await gql(`mutation { setUserSettings(input: { userSettings: { autoDownloadNewChapters: true } }) { clientMutationId } }`).catch(() => {});
     const installed = (await api.sources()).sources.nodes.filter((s) => s.id !== "0");
     if (!installed.length) {
       const list = await api.extensions(true);
+      if (!list.length) return; // the repository didn't answer: tried again on the next start
       for (const e of list) {
         const name = e.name.toLowerCase().replace(/^tachiyomi:\s*/, "");
         if (!e.isInstalled && DEFAULT_EXTENSIONS.some((d) => name === d || name.endsWith(d))) await api.extension(e.pkgName, { install: true }).catch(() => {});
       }
     }
-    localStorage.setItem("torii_first_run", "1");
+    localStorage.setItem("torii_first_run2", "1");
+  } catch { /* next start */ }
+}
+
+/** Separates the titles joined to a removed source and takes its extension out, unless the shelf uses it. */
+async function removedSources() {
+  try {
+    const shelf = (await api.library()).mangas.nodes;
+    for (const m of shelf) {
+      const ids = await links.get(m.id);
+      const kept: number[] = [];
+      for (const id of ids) {
+        const joined = await api.manga(id).catch(() => null);
+        if (!isRemovedSource(joined?.manga.sourceId)) kept.push(id);
+      }
+      if (kept.length !== ids.length) await links.set(m.id, kept);
+    }
+    if (shelf.some((m) => isRemovedSource(m.sourceId))) return;
+    for (const e of await api.extensions()) if (e.isInstalled && isRemovedExtension(e.pkgName)) await api.extension(e.pkgName, { uninstall: true });
   } catch { /* next start */ }
 }
 
