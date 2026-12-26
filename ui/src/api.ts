@@ -83,7 +83,11 @@ export const api = {
           id name chapterNumber uploadDate scanlator isRead isBookmarked isDownloaded lastPageRead pageCount sourceOrder mangaId
         } }
       }
-    }`, { id }),
+    }`, { id }).then((d) => {
+      // The server gives them in no particular order: newest first, like the source lists them
+      d.manga?.chapters.nodes.sort((a, b) => b.sourceOrder - a.sourceOrder);
+      return d;
+    }),
 
   refreshManga: (id: number) =>
     gql(`mutation($id: Int!) {

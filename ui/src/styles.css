@@ -89,6 +89,15 @@ input:focus { border-color: var(--accent); }
 .avatar-pick { padding: 3px; border-radius: 50%; border: 3px solid transparent; background: transparent; cursor: pointer; }
 .avatar-pick[data-on="true"] { border-color: var(--accent); }
 
+.read-btn { min-width: 220px; justify-content: center; font-weight: 600; padding: 11px 18px; }
+.in-shelf { border-color: var(--accent); color: var(--accent); }
+.link { background: none; border: 0; padding: 4px 6px; color: var(--accent); font-weight: 600; }
+.link:hover { text-decoration: underline; }
+.menu-box { position: relative; }
+.menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 5; min-width: 220px; background: var(--surface); border: 1px solid var(--line); padding: 6px 0; box-shadow: 0 10px 24px rgba(0,0,0,.35); }
+.menu button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 10px 16px; }
+.menu button:hover, .menu button:focus-visible { background: var(--line); }
+
 /* Big screens: more and slightly larger covers per row */
 @media (min-width: 1700px) { .grid { grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); } }
 
