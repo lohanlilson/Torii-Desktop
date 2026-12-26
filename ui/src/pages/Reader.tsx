@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { api, Chapter } from "../api";
 import { Icon } from "../icons";
 import { chapterLabel } from "./Manga";
+import { loadJoined } from "../torii/joined";
 
 export default function Reader() {
   const { mangaId, chapterId } = useParams();
@@ -10,6 +11,7 @@ export default function Reader() {
   const [pages, setPages] = useState<string[] | null>(null);
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [title, setTitle] = useState("");
+  const [sources, setSources] = useState<Map<number, string>>(new Map());
   const [bar, setBar] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(0);
@@ -20,9 +22,22 @@ export default function Reader() {
 
   useEffect(() => {
     setPages(null); setError(null); markedRead.current = false;
-    api.manga(Number(mangaId)).then((d) => { setChapters([...d.manga.chapters.nodes].reverse()); setTitle(d.manga.title); });
+    let alive = true;
+    (async () => {
+      const own = (await api.manga(Number(mangaId))).manga;
+      if (!alive) return;
+      const list = [...own.chapters.nodes].reverse();
+      setTitle(own.title);
+      if (list.some((c) => c.id === id)) setChapters(list);
+      // The joined sources' chapters come after this source's, so the reading goes on to them
+      const { extras } = await loadJoined(own.id, own.chapters.nodes, false).catch(() => ({ extras: [] as any[] }));
+      if (!alive) return;
+      setChapters([...list, ...[...extras].reverse().map((x) => x.chapter)]);
+      setSources(new Map(extras.map((x) => [x.chapter.id, x.source])));
+    })().catch(() => {});
     api.pages(id).then((d) => setPages(d.fetchChapterPages.pages)).catch((e) => setError(String(e.message ?? e)));
     box.current?.scrollTo(0, 0);
+    return () => { alive = false; };
   }, [id, mangaId]);
 
   const current = chapters.find((c) => c.id === id);
@@ -89,7 +104,7 @@ export default function Reader() {
         <button className="btn" style={{ color: "#eee" }} onClick={() => navigate(`/manga/${mangaId}`)}><Icon.Back width={18} /></button>
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{title}</div>
-          <div style={{ fontSize: 13, opacity: .7 }}>{current ? `Cap. ${chapterLabel(current)}` : ""}{pages ? ` · ${page + 1}/${pages.length}` : ""}</div>
+          <div style={{ fontSize: 13, opacity: .7 }}>{current ? `Cap. ${chapterLabel(current)}` : ""}{sources.get(id) ? ` · ${sources.get(id)}` : ""}{pages ? ` · ${page + 1}/${pages.length}` : ""}</div>
         </div>
         <button className="btn" style={{ color: "#eee" }} onClick={() => { const v = !paged; setPaged(v); localStorage.setItem("torii_reader", v ? "paged" : "scroll"); }}>
           {paged ? "Modo: página" : "Modo: rolagem"}
@@ -111,7 +126,7 @@ export default function Reader() {
       {pages && !paged ? (
         <div className="end" onClick={(e) => e.stopPropagation()}>
           <p>Fim do capítulo {current ? chapterLabel(current) : ""}</p>
-          {nextChapter ? <button className="btn primary" onClick={() => go(nextChapter)}>Próximo: Cap. {chapterLabel(nextChapter)}</button>
+          {nextChapter ? <button className="btn primary" onClick={() => go(nextChapter)}>Próximo: Cap. {chapterLabel(nextChapter)}{sources.get(nextChapter.id) ? ` · ${sources.get(nextChapter.id)}` : ""}</button>
             : <p>Você chegou ao último capítulo.</p>}
         </div>
       ) : null}

@@ -1,5 +1,10 @@
 # Novidades do Torii para Windows
 
+## 1.8.0
+- O leitor segue sozinho para a fonte juntada: quando os capítulos desta fonte acabam, o próximo vem da fonte que está à frente, com o nome dela
+- Atualizações agrupadas: uma linha por obra no dia, como "56 capítulos novos · 171 a 226". Toque para ver os capítulos
+- As categorias da Estante ficam à vista enquanto você rola
+
 ## 1.7.0
 - Página da obra reorganizada: botão Continuar no topo com o número do capítulo, e as fontes em uma linha com "Gerenciar"
 - Uma lista só de capítulos: os das fontes juntadas entram junto com os outros, com o nome da fonte, e dá para baixar e marcar como lido

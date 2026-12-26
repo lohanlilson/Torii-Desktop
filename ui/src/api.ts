@@ -126,7 +126,7 @@ export const api = {
 
   updates: () =>
     gql<{ chapters: { nodes: Chapter[] } }>(`{
-      chapters(filter: { inLibrary: { equalTo: true } }, orderBy: FETCHED_AT, orderByType: DESC, first: 150) { nodes {
+      chapters(filter: { inLibrary: { equalTo: true } }, orderBy: FETCHED_AT, orderByType: DESC, first: 400) { nodes {
         id name chapterNumber uploadDate fetchedAt isRead isDownloaded lastPageRead pageCount sourceOrder mangaId isBookmarked scanlator
         manga { id title thumbnailUrl }
       } }

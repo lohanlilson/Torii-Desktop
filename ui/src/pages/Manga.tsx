@@ -66,10 +66,8 @@ export default function MangaPage() {
   const extras = joined.extras;
   const next = useMemo(() => {
     const own = [...chapters].reverse().find((c) => !c.isRead);
-    if (own) return { chapter: own, mangaId };
-    const extra = [...extras].reverse().find((x) => !x.chapter.isRead);
-    return extra ? { chapter: extra.chapter, mangaId: extra.mangaId } : null;
-  }, [chapters, extras, mangaId]);
+    return own ?? [...extras].reverse().find((x) => !x.chapter.isRead)?.chapter ?? null;
+  }, [chapters, extras]);
   const [menu, setMenu] = useState(false);
 
   if (!manga) return <div className="page narrow"><Spinner /></div>;
@@ -115,8 +113,8 @@ export default function MangaPage() {
           <div className="sub"><Icon.Clock width={18} /> {STATUS[manga.status ?? "UNKNOWN"] ?? manga.status}</div>
           {score ? <div className="sub"><b style={{ color: "var(--accent)" }}>★ {formatScore(score.score)}</b> · {score.site}</div> : null}
           <div className="row" style={{ marginTop: 18 }}>
-            <button className="btn primary read-btn" disabled={!next} onClick={() => next && navigate(`/ler/${next.mangaId}/${next.chapter.id}`)}>
-              {next ? <><Icon.Play width={16} /> {[...chapters, ...extras.map((x) => x.chapter)].some((c) => c.isRead) ? "Continuar" : "Começar"} · Cap. {chapterLabel(next.chapter)}</> : "Tudo lido"}
+            <button className="btn primary read-btn" disabled={!next} onClick={() => next && navigate(`/ler/${mangaId}/${next.id}`)}>
+              {next ? <><Icon.Play width={16} /> {[...chapters, ...extras.map((x) => x.chapter)].some((c) => c.isRead) ? "Continuar" : "Começar"} · Cap. {chapterLabel(next)}</> : "Tudo lido"}
             </button>
             <button className={"btn" + (manga.inLibrary ? " in-shelf" : "")} onClick={toggleLibrary}
               title={manga.inLibrary ? "Na estante (clique para remover)" : "Adicionar à estante"} aria-label={manga.inLibrary ? "Remover da estante" : "Adicionar à estante"}>
@@ -162,8 +160,8 @@ export default function MangaPage() {
       </div>
       <hr className="rule" />
       <ul className="toc">
-        {extras.map(({ chapter: c, mangaId: from, source }) => (
-          <li key={"x" + c.id} className={c.isRead ? "read" : ""} onClick={() => navigate(`/ler/${from}/${c.id}`)}>
+        {extras.map(({ chapter: c, source }) => (
+          <li key={"x" + c.id} className={c.isRead ? "read" : ""} onClick={() => navigate(`/ler/${mangaId}/${c.id}`)}>
             <span className="n">{chapterLabel(c)}</span>
             <span className="name">{c.name} <span className="muted">· {source}</span></span>
             <span className="date">{date(c.uploadDate)}</span>

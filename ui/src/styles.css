@@ -98,6 +98,9 @@ input:focus { border-color: var(--accent); }
 .menu button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 10px 16px; }
 .menu button:hover, .menu button:focus-visible { background: var(--line); }
 
+.list-row.nested { padding: 12px 0 12px 62px; }
+.rail .cats { position: sticky; top: 16px; align-self: flex-start; }
+
 /* Big screens: more and slightly larger covers per row */
 @media (min-width: 1700px) { .grid { grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); } }
 
