@@ -79,7 +79,7 @@ export default function TopRated({ onPick }: { onPick: (title: string) => void }
       <hr className="thin" />
       {items.map((it, i) => (
         <div key={it.id} className="list-row" onClick={() => onPick(it.title)}>
-          <span style={{ font: "700 22px var(--display)", width: 44, color: "var(--muted)" }}>{i + 1}</span>
+          <span style={{ font: `700 ${i < 99 ? 22 : i < 999 ? 19 : 15}px var(--display)`, width: 44, flex: "none", textAlign: "center", whiteSpace: "nowrap", color: "var(--muted)" }}>{i + 1}</span>
           <img src={it.cover} alt="" loading="lazy" style={{ width: 64, height: 96 }} />
           <div style={{ flex: 1 }}>
             <div style={{ font: "700 17px var(--display)" }}>{it.title}</div>

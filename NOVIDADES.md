@@ -1,5 +1,8 @@
 # Novidades do Torii para Windows
 
+## 1.8.3
+- Mais avaliados: os números da posição ficam centralizados e sempre em uma linha
+
 ## 1.8.2
 - O aviso de versão nova não falha mais quando o GitHub limita as consultas
 
