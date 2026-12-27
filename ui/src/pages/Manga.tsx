@@ -103,22 +103,19 @@ export default function MangaPage() {
   const list = showAll ? chapters : chapters.slice(0, 120);
 
   return (
-    <div className="page narrow" style={style}>
-      <button className="btn" onClick={() => navigate(-1)}><Icon.Back width={18} /> Voltar</button>
-      <div className="row" style={{ alignItems: "flex-start", gap: 36, marginTop: 24 }}>
-        <div style={{ width: 230, flex: "none" }}><Cover src={cover} /></div>
-        <div style={{ flex: 1, minWidth: 280 }}>
-          <h1 className="h1" style={{ fontSize: 40 }}>{manga.title}</h1>
-          <div className="sub"><Icon.Pen width={18} /> {[manga.author, manga.artist].filter(Boolean).join(" · ") || "Autor desconhecido"}</div>
-          <div className="sub"><Icon.Clock width={18} /> {STATUS[manga.status ?? "UNKNOWN"] ?? manga.status}</div>
-          {score ? <div className="sub"><b style={{ color: "var(--accent)" }}>★ {formatScore(score.score)}</b> · {score.site}</div> : null}
-          <div className="row" style={{ marginTop: 18 }}>
+    <div className="page narrow">
+      <div className="work">
+        <div className="stand" style={style}>
+          <div style={{ paddingLeft: 24 }}><button className="btn" onClick={() => navigate(-1)}><Icon.Back width={18} /> Voltar</button></div>
+          <Cover src={cover}>{unread ? <span className="stamp">{unread}</span> : null}</Cover>
+          <div className="board" />
+          <div className="acts">
             <button className="btn primary read-btn" disabled={!next} onClick={() => next && navigate(`/ler/${mangaId}/${next.id}`)}>
               {next ? <><Icon.Play width={16} /> {[...chapters, ...extras.map((x) => x.chapter)].some((c) => c.isRead) ? "Continuar" : "Começar"} · Cap. {chapterLabel(next)}</> : "Tudo lido"}
             </button>
             <button className={"btn" + (manga.inLibrary ? " in-shelf" : "")} onClick={toggleLibrary}
               title={manga.inLibrary ? "Na estante (clique para remover)" : "Adicionar à estante"} aria-label={manga.inLibrary ? "Remover da estante" : "Adicionar à estante"}>
-              {manga.inLibrary ? <Icon.HeartFilled width={20} /> : <><Icon.Heart width={20} /> Adicionar à estante</>}
+              {manga.inLibrary ? <><Icon.HeartFilled width={20} /> Na estante</> : <><Icon.Heart width={20} /> Adicionar à estante</>}
             </button>
             <button className="btn" onClick={refresh} disabled={busy}><Icon.Sync width={18} /> {busy ? "Atualizando…" : "Atualizar"}</button>
             <div className="menu-box" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setMenu(false); }} onKeyDown={(e) => { if (e.key === "Escape") setMenu(false); }}>
@@ -131,6 +128,14 @@ export default function MangaPage() {
                 </div>
               ) : null}
             </div>
+          </div>
+        </div>
+        <div className="about">
+          <h1 className="h1">{manga.title}</h1>
+          <div className="sub" style={{ flexWrap: "wrap", gap: 12 }}>
+            {score ? <span><b className="gold">★ {formatScore(score.score)}</b> · {score.site}</span> : null}
+            <span>{[manga.author, manga.artist].filter((x, i, l) => x && l.indexOf(x) === i).join(" · ") || "Autor desconhecido"}</span>
+            <span>{STATUS[manga.status ?? "UNKNOWN"] ?? manga.status}</span>
           </div>
           <div className="row" style={{ marginTop: 14 }}>
             <Icon.Globe width={18} /> <span>{manga.source?.displayName ?? "Fonte não instalada"}</span>
@@ -146,19 +151,15 @@ export default function MangaPage() {
             {manga.description}
           </p>
           <div className="row">{manga.genre?.map((g) => <span key={g} className="chip">{g}</span>)}</div>
-        </div>
-      </div>
-
       <div className="row" style={{ marginTop: 36 }}>
-        <span style={{ color: "var(--accent)" }}><Icon.Shelf /></span>
-        <h2 className="h2" style={{ fontSize: 30 }}>Capítulos</h2>
+        <h2 className="h2">Capítulos</h2>
         <div className="spacer" />
         <span className="muted">{unread ? `${unread} ${unread === 1 ? "não lido" : "não lidos"}` : `${chapters.length + extras.length} capítulos`}</span>
         <button className="btn" onClick={() => api.download([...chapters, ...extras.map((x) => x.chapter)].filter((c) => !c.isRead && !c.isDownloaded).map((c) => c.id)).then(() => toast("Baixando os não lidos"))}>
           <Icon.Download width={18} /> Baixar não lidos
         </button>
       </div>
-      <hr className="rule" />
+      <hr className="thin" style={{ margin: "12px 0 0" }} />
       <ul className="toc">
         {extras.map(({ chapter: c, source }) => (
           <li key={"x" + c.id} className={c.isRead ? "read" : ""} onClick={() => navigate(`/ler/${mangaId}/${c.id}`)}>
@@ -184,6 +185,8 @@ export default function MangaPage() {
         ))}
       </ul>
       {!showAll && chapters.length > 120 ? <button className="btn" style={{ marginTop: 16 }} onClick={() => setShowAll(true)}>Mostrar todos</button> : null}
+        </div>
+      </div>
     </div>
   );
 }

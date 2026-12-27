@@ -57,9 +57,9 @@ export default function You() {
 
   return (
     <div className="page narrow">
-      <h1 className="h1"><span className="kanji">私</span> Você</h1>
+      <h1 className="h1">Você</h1>
       <hr className="rule" />
-      <div className="panel" style={{ display: "flex", alignItems: "center", gap: 18, cursor: "pointer", marginBottom: 22 }} onClick={() => setEditing(!editing)}>
+      <div className="panel" style={{ display: "flex", alignItems: "center", gap: 18, cursor: "pointer", marginBottom: 22, background: "var(--board)", borderColor: "var(--gold)", color: "var(--on-accent)", ["--muted" as any]: "#f3dcd2" }} onClick={() => setEditing(!editing)}>
         <Avatar profile={me} status={status} size={72} />
         <div style={{ flex: 1 }}>
           <div style={{ font: "700 26px var(--display)" }}>{me.name || "Leitor"}</div>
@@ -95,18 +95,19 @@ export default function You() {
           <div className="panel" style={{ flex: 1, minWidth: 260 }}>
             <div className="muted">Meta da semana</div>
             <div style={{ font: "700 36px var(--display)" }}>{in7.length} <span className="muted" style={{ fontSize: 18 }}>/ {goal} capítulos</span></div>
-            <div style={{ height: 6, background: "var(--line)", margin: "10px 0" }}><div style={{ height: 6, width: `${Math.min(100, (in7.length / goal) * 100)}%`, background: "var(--accent)" }} /></div>
+            <div style={{ height: 6, background: "var(--line)", margin: "10px 0" }}><div style={{ height: 6, width: `${Math.min(100, (in7.length / goal) * 100)}%`, background: "var(--gold)" }} /></div>
             <div className="row"><button className="btn" onClick={() => changeGoal(-5)}>−</button><button className="btn" onClick={() => changeGoal(5)}>+</button></div>
           </div>
           <div className="panel" style={{ flex: 1, minWidth: 260 }}>
             <div className="muted">Últimos 7 dias</div>
-            <div className="row" style={{ alignItems: "flex-end", height: 110, gap: 12, flexWrap: "nowrap" }}>
-              {days.map((d) => (
-                <div key={d.label} style={{ flex: 1, textAlign: "center" }}>
-                  <div style={{ height: (d.n / max) * 80, background: "var(--accent)", minHeight: d.n ? 4 : 1 }} />
-                  <div className="muted" style={{ fontSize: 12 }}>{d.label}</div>
-                </div>
-              ))}
+            <div className="stand" style={{ padding: "0 0 4px", background: "none" }}>
+              <div className="bars">
+                {days.map((d) => <div key={d.label}>{d.n || ""}<i style={{ height: Math.max(2, (d.n / max) * 84) }} /></div>)}
+              </div>
+              <div className="board" />
+              <div style={{ display: "flex", gap: 10, marginTop: 10 }}>
+                {days.map((d) => <div key={d.label} className="muted" style={{ flex: 1, textAlign: "center", fontSize: 12 }}>{d.label}</div>)}
+              </div>
             </div>
           </div>
           <div className="panel" style={{ flex: 1, minWidth: 260 }}>
@@ -162,7 +163,7 @@ export default function You() {
       <div className="row">
         <button className="btn" onClick={switchTheme}>Tema: {theme === "dark" ? "escuro" : "claro"}</button>
         <button className="btn" onClick={() => { const v = !coverColors; setCoverColors(v); localStorage.setItem("torii_cover_colors", v ? "on" : "off"); }}>
-          Cores da capa na página do mangá: {coverColors ? "ligado" : "desligado"}
+          Luz da cor da capa na página da obra: {coverColors ? "ligado" : "desligado"}
         </button>
       </div>
       <p className="muted" style={{ marginTop: 40 }}>Torii para Windows {version}</p>
@@ -195,10 +196,11 @@ function Backups() {
 
 function Toggle({ k, def, label, hint }: { k: Parameters<typeof settings.get>[0]; def: boolean; label: string; hint?: string }) {
   const [on, setOn] = useState(settings.get(k, def));
+  const flip = () => { settings.set(k, !on); setOn(!on); };
   return (
-    <div className="list-row" onClick={() => { settings.set(k, !on); setOn(!on); }}>
-      <div style={{ flex: 1 }}><div>{label}</div>{hint ? <div className="muted" style={{ fontSize: 13 }}>{hint}</div> : null}</div>
-      <span className={"chip" + (on ? " on" : "")}>{on ? "Ligado" : "Desligado"}</span>
+    <div className="list-row" role="switch" aria-checked={on} aria-label={label} tabIndex={0} onClick={flip} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } }}>
+      <div style={{ flex: 1 }}><div style={{ fontWeight: 700 }}>{label}</div>{hint ? <div className="muted" style={{ fontSize: 13 }}>{hint}</div> : null}</div>
+      <span className={"switch" + (on ? " on" : "")} />
     </div>
   );
 }

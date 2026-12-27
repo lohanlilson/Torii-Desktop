@@ -1,5 +1,12 @@
 # Novidades do Torii para Windows
 
+## 2.0.0
+- Visual novo no programa inteiro: suas obras ficam em prateleiras de laca vermelha com filete dourado
+- Uma fita em cada capa mostra quantos capítulos novos a obra tem
+- As abas viraram cortinas de loja japonesa, e as categorias da Estante passaram para o alto
+- Página da obra com a capa na prateleira de um lado e os capítulos do outro; a luz atrás da capa usa a cor dela
+- Botão "Continuar" no menu, que abre a última leitura de qualquer tela
+
 ## 1.8.3
 - Mais avaliados: os números da posição ficam centralizados e sempre em uma linha
 

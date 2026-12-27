@@ -64,7 +64,7 @@ export default function Library() {
   return (
     <div className="page">
       <div className="row">
-        <h1 className="h1"><span className="kanji">棚</span> Estante</h1>
+        <h1 className="h1">Estante</h1>
         <div className="spacer" />
         <input placeholder="Procurar na estante" value={query} onChange={(e) => setQuery(e.target.value)} />
         <select value={sort} onChange={(e) => { setSort(e.target.value); localStorage.setItem("torii_sort", e.target.value); }}>
@@ -74,14 +74,23 @@ export default function Library() {
         </select>
         <button className="btn" onClick={update}><Icon.Sync width={18} /> Atualizar</button>
       </div>
-      <div className="sub"><Icon.Bell width={18} color="var(--accent)" /> {newCount === 0 ? "Tudo em dia na sua estante" : withNew === 1 ? `${newCount} ${newCount === 1 ? "capítulo novo" : "capítulos novos"} em 1 título` : `${newCount} capítulos novos em ${withNew} títulos`}</div>
+      {cats.length > 1 && mangas?.length ? (
+        <div className="tabs">
+          <button className={cat == null ? "on" : ""} onClick={() => { setCat(null); sessionStorage.removeItem("torii_cat"); }}>Todas <small>{mangas.length}</small></button>
+          {cats.map((c) => (
+            <button key={c.id} className={cat === c.id ? "on" : ""} onClick={() => { setCat(c.id); sessionStorage.setItem("torii_cat", String(c.id)); }}>
+              {c.id === 0 ? "Sem categoria" : c.name} <small>{mangas.filter((m) => inCat(m, c.id)).length}</small>
+            </button>
+          ))}
+        </div>
+      ) : <hr className="rule" />}
+      <div className="sub">{newCount === 0 ? "Tudo em dia na sua estante" : withNew === 1 ? `${newCount} ${newCount === 1 ? "capítulo novo" : "capítulos novos"} em 1 título` : `${newCount} capítulos novos em ${withNew} títulos`}</div>
       {otherTabs.map(({ c, n }) => (
-        <div key={c.id} className="sub" style={{ color: "var(--accent)", cursor: "pointer", fontWeight: 600 }}
+        <div key={c.id} className="sub" style={{ color: "var(--gold)", cursor: "pointer", fontWeight: 600 }}
           onClick={() => { setCat(c.id); sessionStorage.setItem("torii_cat", String(c.id)); }}>
           + {n} {n === 1 ? "capítulo novo" : "capítulos novos"} em {c.id === 0 ? "Sem categoria" : c.name} ›
         </div>
       ))}
-      <hr className="rule" />
       {mangas == null ? <Spinner /> : mangas.length === 0 ? (
         <div className="empty">
           {online ? "Conta Google conectada. Sua estante aparece aqui em instantes, se já houver uma sincronizada." : "Sua estante está vazia. Já usa o Torii? Entre com o Google para trazer sua estante e os capítulos lidos."}
@@ -89,27 +98,11 @@ export default function Library() {
           <div style={{ marginTop: 12 }}>Ou procure obras em Navegar.</div>
         </div>
       ) : (
-        <div className="rail">
-          {cats.length > 1 ? (
-            <div className="cats">
-              <button className={cat == null ? "on" : ""} onClick={() => { setCat(null); sessionStorage.removeItem("torii_cat"); }}>
-                Todas {mangas.length}
-              </button>
-              {cats.map((c) => (
-                <button key={c.id} className={cat === c.id ? "on" : ""}
-                  onClick={() => { setCat(c.id); sessionStorage.setItem("torii_cat", String(c.id)); }}>
-                  {c.id === 0 ? "Sem categoria" : c.name}{" "}
-                  {mangas.filter((m) => c.id === 0 ? !m.categories?.nodes.length : m.categories?.nodes.some((x) => x.id === c.id)).length}
-                </button>
-              ))}
-            </div>
-          ) : null}
-          <div className="grid" style={{ flex: 1 }}>
-            {shown.map((m) => (
-              <MangaCard key={m.id} manga={m}
-                badge={(m.unreadCount ?? 0) > 0 ? <span className="stamp">+{m.unreadCount}</span> : null} />
-            ))}
-          </div>
+        <div className="grid" style={{ marginTop: 14 }}>
+          {shown.map((m) => (
+            <MangaCard key={m.id} manga={m} info={m.unreadCount ? undefined : "Em dia"}
+              badge={(m.unreadCount ?? 0) > 0 ? <span className="stamp">{m.unreadCount}</span> : null} />
+          ))}
         </div>
       )}
     </div>

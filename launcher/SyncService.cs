@@ -143,7 +143,7 @@ internal sealed class SyncService
         var context = contextTask.Result;
         var code = context.Request.QueryString["code"];
         var page = Encoding.UTF8.GetBytes(
-            "<html><body style='font-family:Segoe UI;background:#15131D;color:#F4EEE2;text-align:center;padding-top:80px'>" +
+            "<html><body style='font-family:Segoe UI;background:#1C1315;color:#F6ECDC;text-align:center;padding-top:80px'>" +
             (code != null ? "<h2>Pronto! Pode voltar para o Torii.</h2>" : "<h2>O login foi cancelado.</h2>") + "</body></html>");
         context.Response.ContentType = "text/html; charset=utf-8";
         await context.Response.OutputStream.WriteAsync(page);

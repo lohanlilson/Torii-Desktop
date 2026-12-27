@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, Chapter } from "../api";
 import { Spinner } from "../components/Cards";
-import { Icon } from "../icons";
 import { chapterLabel } from "./Manga";
 
 export default function Updates() {
@@ -18,16 +17,13 @@ export default function Updates() {
 
   return (
     <div className="page narrow">
-      <h1 className="h1"><span className="kanji">新</span> Atualizações</h1>
+      <h1 className="h1">Atualizações</h1>
       <div className="sub">Capítulos novos das obras da estante</div>
       <hr className="rule" />
       {chapters == null ? <Spinner /> : !chapters.length ? <div className="empty">Nenhum capítulo novo por enquanto.</div> : (
         [...days].map(([day, list]) => (
           <div key={day} style={{ marginBottom: 28 }}>
-            <div className="row" style={{ color: "var(--muted)", textTransform: "capitalize" }}>
-              <Icon.Bell width={16} color="var(--accent)" /> {day}
-            </div>
-            <hr className="thin" style={{ margin: "8px 0" }} />
+            <div className="day"><span>{day[0].toUpperCase() + day.slice(1)}</span></div>
             {byTitle(list).map((group) => <Title key={group[0].mangaId} group={group} />)}
           </div>
         ))
@@ -61,18 +57,18 @@ function Title({ group }: { group: Chapter[] }) {
         <img src={first.manga?.thumbnailUrl ?? ""} alt="" loading="lazy" title="Abrir a obra"
           onClick={(e) => { e.stopPropagation(); navigate(`/manga/${first.mangaId}`); }} />
         <div style={{ flex: 1 }}>
-          <div style={{ fontFamily: "var(--display)", fontWeight: 700, fontSize: 17 }}>{first.manga?.title}</div>
+          <div style={{ fontWeight: 700, fontSize: 16 }}>{first.manga?.title}</div>
           {one ? <div className="muted">Cap. {chapterLabel(first)} · {first.name}</div>
             : <div style={{ color: unread ? "var(--accent)" : "var(--muted)", fontWeight: unread ? 600 : 400 }}>
                 {unread === 0 ? `${group.length} capítulos lidos` : unread === 1 ? "1 capítulo novo" : `${unread} capítulos novos`}{range}
               </div>}
         </div>
-        {one ? (!first.isRead ? <span className="tag">NOVO</span> : null) : <span className="muted" aria-hidden="true">{open ? "▴" : "▾"}</span>}
+        {one ? (!first.isRead ? <span className="tag">Novo</span> : null) : <span className="muted" aria-hidden="true">{open ? "▴" : "▾"}</span>}
       </div>
       {open ? group.map((c) => (
         <div key={c.id} className="list-row nested" style={{ opacity: c.isRead ? .5 : 1 }} onClick={() => read(c)}>
           <div style={{ flex: 1 }}>Cap. {chapterLabel(c)} <span className="muted">· {c.name}</span></div>
-          {!c.isRead ? <span className="tag">NOVO</span> : null}
+          {!c.isRead ? <span className="tag">Novo</span> : null}
         </div>
       )) : null}
     </>

@@ -1,4 +1,4 @@
-// Torii: the manga page takes the colors of its cover, like on the phone.
+// Torii: the light behind the cover takes its color, like on the phone.
 import { CSSProperties, useEffect, useState } from "react";
 
 const cache = new Map<string, string | null>();
@@ -41,11 +41,5 @@ export function useCoverTheme(src: string | null | undefined): CSSProperties {
     img.src = src;
   }, [src, enabled]);
   if (!color || !enabled) return {};
-  return {
-    "--accent": `color-mix(in oklab, ${color} 80%, white 20%)`,
-    "--surface": `color-mix(in oklab, var(--bg) 88%, ${color} 12%)`,
-    "--line": `color-mix(in oklab, var(--bg) 75%, ${color} 25%)`,
-    background: `linear-gradient(color-mix(in oklab, var(--bg) 82%, ${color} 18%), var(--bg) 520px)`,
-    minHeight: "100%",
-  } as CSSProperties;
+  return { "--glow": `color-mix(in oklab, ${color} ${document.documentElement.dataset.theme === "light" ? 38 : 62}%, var(--bg))` } as CSSProperties;
 }

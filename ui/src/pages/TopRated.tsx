@@ -79,16 +79,16 @@ export default function TopRated({ onPick }: { onPick: (title: string) => void }
       <hr className="thin" />
       {items.map((it, i) => (
         <div key={it.id} className="list-row" onClick={() => onPick(it.title)}>
-          <span style={{ font: `700 ${i < 99 ? 22 : i < 999 ? 19 : 15}px var(--display)`, width: 44, flex: "none", textAlign: "center", whiteSpace: "nowrap", color: "var(--muted)" }}>{i + 1}</span>
+          <span style={{ font: `700 ${i < 3 ? 28 : i < 99 ? 22 : i < 999 ? 19 : 15}px var(--display)`, width: 44, flex: "none", textAlign: "center", whiteSpace: "nowrap", color: i < 3 ? "var(--gold)" : "var(--muted)" }}>{i + 1}</span>
           <img src={it.cover} alt="" loading="lazy" style={{ width: 64, height: 96 }} />
           <div style={{ flex: 1 }}>
-            <div style={{ font: "700 17px var(--display)" }}>{it.title}</div>
+            <div style={{ fontWeight: 700, fontSize: 16 }}>{it.title}</div>
             <div className="row" style={{ gap: 8 }}>
-              {it.score ? <b style={{ color: "var(--accent)" }}>★ {formatScore(it.score / 10)}</b> : null}
+              {it.score ? <b className="gold">★ {formatScore(it.score / 10)}</b> : null}
               <span className="muted">{[KIND[it.country ?? ""], it.chapters ? `${it.chapters} caps` : null, STATUS[it.status ?? ""]].filter(Boolean).join(" · ")}</span>
             </div>
             <div className="muted">{it.genres.map((g) => GENRE_PT[g]).filter(Boolean).slice(0, 3).join(", ")}</div>
-            {it.mine ? <span className="tag">NA ESTANTE</span> : null}
+            {it.mine ? <span className="tag">Na estante</span> : null}
           </div>
         </div>
       ))}

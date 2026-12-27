@@ -12,7 +12,7 @@ namespace Torii;
 /// The Torii window: the interface in WebView2, the local server behind it, and the Google sync.
 internal sealed class MainForm : Form
 {
-    private readonly WebView2 web = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(21, 19, 29) };
+    private readonly WebView2 web = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(28, 19, 21) };
     private readonly ServerHost server = new();
     private readonly SyncService sync;
     private readonly System.Windows.Forms.Timer syncTimer = new() { Interval = 12 * 1000 };
@@ -27,7 +27,7 @@ internal sealed class MainForm : Form
     {
         sync = new SyncService(server);
         Text = "Torii";
-        BackColor = Color.FromArgb(21, 19, 29);
+        BackColor = Color.FromArgb(28, 19, 21);
         MinimumSize = new Size(900, 600);
         StartPosition = FormStartPosition.CenterScreen;
         using (var icon = Assembly.GetExecutingAssembly().GetManifestResourceStream("torii.ico"))
@@ -61,7 +61,7 @@ internal sealed class MainForm : Form
 
     private const string Splash = """
         <html><body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;flex-direction:column;
-        background:#15131D;color:#F4EEE2;font-family:Segoe UI">
+        background:#1C1315;color:#F6ECDC;font-family:Segoe UI">
         <div style="color:#D0384C;font:700 28px Georgia;letter-spacing:.3em">⛩ TORII</div>
         <div id="m" style="margin-top:14px;color:#A9A2B3">{0}</div></body></html>
         """;

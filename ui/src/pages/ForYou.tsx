@@ -82,12 +82,13 @@ export default function ForYou({ onPick }: { onPick: (title: string) => void }) 
       {rows.map((r) => (
         <div key={r.label} style={{ marginTop: 24 }}>
           <h2 className="h2" style={{ fontSize: 22 }}>{r.label}</h2>
-          <div className="row" style={{ marginTop: 10, flexWrap: "nowrap", overflowX: "auto", alignItems: "flex-start" }}>
+          <div className="shelf-row">
             {r.items.map((it) => (
-              <div key={it.id} className="card" style={{ width: 140, flex: "none" }} onClick={() => onPick(it.title)}>
-                <div className="cover">{it.cover ? <img src={it.cover} alt="" loading="lazy" /> : null}
-                  {it.score ? <span className="star">★ {(it.score / 10).toLocaleString("pt-BR", { minimumFractionDigits: 1 })}</span> : null}</div>
+              <div key={it.id} className="card" onClick={() => onPick(it.title)}>
+                <div className="cover">{it.cover ? <img src={it.cover} alt="" loading="lazy" /> : null}</div>
+                <div className="board" />
                 <div className="t">{it.title}</div>
+                {it.score ? <div className="i"><b className="gold">★ {(it.score / 10).toLocaleString("pt-BR", { minimumFractionDigits: 1 })}</b></div> : null}
               </div>
             ))}
           </div>

@@ -23,8 +23,8 @@ export function Cover({ src, children }: { src?: string | null; children?: React
   );
 }
 
-export function MangaCard({ manga, badge, showScore = true, onClick }: {
-  manga: Manga; badge?: React.ReactNode; showScore?: boolean; onClick?: () => void;
+export function MangaCard({ manga, badge, showScore = true, onClick, info }: {
+  manga: Manga; badge?: React.ReactNode; showScore?: boolean; onClick?: () => void; info?: string;
 }) {
   const navigate = useNavigate();
   const score = useScore(manga.title, [], showScore);
@@ -32,9 +32,10 @@ export function MangaCard({ manga, badge, showScore = true, onClick }: {
     <div className="card" onClick={onClick ?? (() => navigate(`/manga/${manga.id}`))}>
       <Cover src={manga.meta?.find((m) => m.key === "torii_cover")?.value || manga.thumbnailUrl}>
         {badge}
-        {showScore && score ? <span className="star">★ {formatScore(score.score)}</span> : null}
       </Cover>
+      <div className="board" />
       <div className="t">{manga.title}</div>
+      {info || (showScore && score) ? <div className="i">{showScore && score ? <b className="gold">★ {formatScore(score.score)}</b> : null}{showScore && score && info ? " · " : ""}{info}</div> : null}
     </div>
   );
 }

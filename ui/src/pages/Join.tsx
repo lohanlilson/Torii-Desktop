@@ -101,7 +101,7 @@ export default function JoinPage({ mode }: { mode: "join" | "migrate" }) {
             </div>
             <div style={{ textAlign: "right" }}>
               <div style={{ font: "700 20px var(--display)" }}>Cap. {fmt(c.latest)}</div>
-              {ahead > 0 ? <span className="tag">+{fmt(ahead)} À FRENTE</span> : <span className="muted">{c.count} caps</span>}
+              {ahead > 0 ? <span className="tag">+{fmt(ahead)} à frente</span> : <span className="muted">{c.count} caps</span>}
             </div>
           </div>
         );

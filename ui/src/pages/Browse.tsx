@@ -15,7 +15,7 @@ export default function Browse() {
   const choose = (t: (typeof TABS)[number]) => { setTab(t); sessionStorage.setItem("torii_browse", t); };
   return (
     <div className="page">
-      <h1 className="h1"><span className="kanji">探</span> Navegar</h1>
+      <h1 className="h1">Navegar</h1>
       <div className="tabs">{TABS.map((t) => <button key={t} className={tab === t ? "on" : ""} onClick={() => choose(t)}>{t}</button>)}</div>
       {tab === "Para você" ? <ForYou onPick={(title) => { sessionStorage.setItem("torii_q", title); choose("Pesquisar"); }} /> :
        tab === "Pesquisar" ? <GlobalSearch /> : tab === "Mais avaliados" ? (
@@ -80,12 +80,12 @@ export function GlobalSearch({ initial = "" }: { initial?: string }) {
       {sources == null ? <Spinner /> : !sources.length ? <div className="empty">Instale fontes na aba Extensões.</div> : null}
       {ordered.map((r) => (
         <div key={r.source.id} style={{ marginTop: 26 }}>
-          <div className="row"><b>{r.source.displayName}</b>{r.mangas == null ? <span className="muted">procurando…</span> : null}
+          <div className="row"><h2 className="h2" style={{ fontSize: 20 }}>{r.source.displayName}</h2>{r.mangas == null ? <span className="muted">procurando…</span> : null}
             {r.mangas?.length === 0 ? <span className="muted">{r.error ? "erro" : "nada encontrado"}</span> : null}</div>
           {r.mangas?.length ? (
-            <div className="row" style={{ marginTop: 10, flexWrap: "nowrap", overflowX: "auto", alignItems: "flex-start", paddingBottom: 6 }}>
+            <div className="shelf-row">
               {r.mangas.slice(0, 12).map((m) => (
-                <div key={m.id} style={{ width: 140, flex: "none" }}>
+                <div key={m.id}>
                   <MangaCard manga={m} showScore={false} badge={<><LatestBadge manga={m} />{m.inLibrary ? <span className="star">Na estante</span> : null}</>} />
                 </div>
               ))}

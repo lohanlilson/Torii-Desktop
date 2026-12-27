@@ -43,7 +43,7 @@ export default function CoverPick() {
       <div className="grid" style={{ marginTop: 20 }}>
         {found.map((c) => (
           <div key={c.manga.id} className="card" onClick={() => pick(c.manga.thumbnailUrl)}>
-            <Cover src={c.manga.thumbnailUrl} /><div className="t">{c.source.displayName}</div>
+            <Cover src={c.manga.thumbnailUrl} /><div className="board" /><div className="t">{c.source.displayName}</div>
           </div>
         ))}
       </div>
