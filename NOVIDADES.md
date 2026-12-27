@@ -1,5 +1,8 @@
 # Novidades do Torii para Windows
 
+## 1.8.2
+- O aviso de versão nova não falha mais quando o GitHub limita as consultas
+
 ## 1.8.1
 - "Para você" não sugere mais obras que já estão na sua estante com o nome em outro idioma
 

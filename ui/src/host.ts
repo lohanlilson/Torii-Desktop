@@ -30,7 +30,8 @@ function call<T = any>(type: string, args: Record<string, unknown> = {}): Promis
 
 export const inApp = !!webview;
 
-export type HostResponse = { status: number; body: string };
+/** `url` is where the request ended, after any redirect. */
+export type HostResponse = { status: number; body: string; url?: string };
 
 /** HTTP request made by the app itself (no CORS, the app's own identity). */
 export async function hostFetch(
@@ -39,7 +40,7 @@ export async function hostFetch(
 ): Promise<HostResponse> {
   if (webview) return call<HostResponse>("fetch", { url, method: init.method ?? "GET", body: init.body ?? "", headers: init.headers ?? {} });
   const response = await fetch(url, { method: init.method ?? "GET", body: init.body || undefined, headers: init.headers });
-  return { status: response.status, body: await response.text() };
+  return { status: response.status, body: await response.text(), url: response.url };
 }
 
 export async function hostJson<T = any>(url: string, init: Parameters<typeof hostFetch>[1] = {}): Promise<T> {

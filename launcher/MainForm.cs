@@ -267,7 +267,7 @@ internal sealed class MainForm : Form
         }
         if (body.Length > 0) request.Content = new StringContent(body, Encoding.UTF8, contentType ?? "application/json");
         using var response = await http.SendAsync(request);
-        return new { status = (int)response.StatusCode, body = await response.Content.ReadAsStringAsync() };
+        return new { status = (int)response.StatusCode, body = await response.Content.ReadAsStringAsync(), url = response.RequestMessage?.RequestUri?.ToString() };
     }
 
     private async void OnClosing(object? sender, FormClosingEventArgs e)

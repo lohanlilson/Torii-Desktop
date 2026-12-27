@@ -1,6 +1,6 @@
 // A new version of Torii for Windows: what changed since the one installed, and the download.
 import { useEffect, useState } from "react";
-import { appVersion, hostFetch, hostJson, inApp, installUpdate, onHostEvent, openExternal } from "../host";
+import { appVersion, hostFetch, inApp, installUpdate, onHostEvent, openExternal } from "../host";
 
 const newer = (a: string, b: string) => {
   const x = a.replace(/^v/, "").split(".").map(Number), y = b.replace(/^v/, "").split(".").map(Number);
@@ -18,10 +18,12 @@ export function UpdateBanner() {
     (async () => {
       const mine = await appVersion();
       if (mine === "dev") return;
-      const latest = await hostJson("https://api.github.com/repos/lohanlilson/Torii-Desktop/releases/latest");
-      const version = String(latest.tag_name).replace(/^v/, "");
+      // Where the "latest release" page leads; GitHub's API stops answering after 60 calls an hour
+      const page = await hostFetch("https://github.com/lohanlilson/Torii-Desktop/releases/latest", { method: "HEAD" });
+      const version = page.url?.split("/releases/tag/v")[1];
+      if (!version) return;
       if (!newer(version, mine)) return;
-      const md = (await hostFetch("https://raw.githubusercontent.com/lohanlilson/Torii-Desktop/main/NOVIDADES.md")).body;
+      const md = (await hostFetch("https://raw.githubusercontent.com/lohanlilson/Torii-Desktop/v" + version + "/NOVIDADES.md")).body;
       const notes = md.split(/^## /m).slice(1).map((b) => ({ v: b.split("\n")[0].trim(), lines: b.split("\n").slice(1).filter((l) => l.startsWith("- ")).map((l) => l.slice(2)) }))
         .filter((n) => newer(n.v, mine) && !newer(n.v, version));
       setUpdate({ version, notes });
