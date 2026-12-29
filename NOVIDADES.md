@@ -1,5 +1,9 @@
 # Novidades do Torii para Windows
 
+## 2.0.1
+- "Para você" mostra até seis fileiras de "Porque você lê", cada uma de uma obra diferente. Antes, quase nenhuma obra com nome em português gerava sugestões
+- Uma sugestão não se repete entre essas fileiras
+
 ## 2.0.0
 - Visual novo no programa inteiro: suas obras ficam em prateleiras de laca vermelha com filete dourado
 - Uma fita em cada capa mostra quantos capítulos novos a obra tem
