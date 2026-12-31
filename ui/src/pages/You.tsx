@@ -144,7 +144,7 @@ export default function You() {
 
       <h2 className="h2" style={{ marginTop: 36 }}>Fontes e atualizações</h2>
       <hr className="thin" />
-      <Toggle k="autoSwitch" def={true} label="Trocar para a fonte mais avançada" hint="Se uma fonte junta tiver capítulo novo, a obra passa para ela e os capítulos novos já baixam" />
+      <Toggle k="autoSwitch" def={true} label="Trocar para a fonte mais avançada" hint="Se outra fonte tiver capítulo novo, a obra passa para ela e os próximos capítulos já baixam" />
       <Toggle k="autoJoin" def={false} label="Juntar fontes sozinho" hint="Procura cada obra em todas as fontes e junta com as 3 mais atualizadas. Obras já juntadas ficam como estão" />
       <Toggle k="autoExtensions" def={true} label="Atualizar extensões sozinho" />
       <Toggle k="notify" def={true} label="Avisar capítulos novos" hint="Aviso do Windows quando a estante ganha capítulos" />

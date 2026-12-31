@@ -4,6 +4,7 @@ import { notify } from "../host";
 import { findEverywhere } from "./finder";
 import { links } from "./meta";
 import { migrate } from "./migrate";
+import { isKnown, knownNames, lookUp, same, words } from "./shelfNames";
 import { isRemovedExtension, isRemovedSource } from "./removed";
 import { looksLikeNovel, plausibleLatest, plausibleNextTo } from "./progress";
 
@@ -30,6 +31,8 @@ export function startJobs() {
   setInterval(newChaptersWatch, 10 * 60 * 1000);
   setTimeout(switchAhead, 3 * 60 * 1000);
   setInterval(switchAhead, 2 * 3600 * 1000);
+  setTimeout(lookElsewhere, 8 * 60 * 1000);
+  setInterval(lookElsewhere, 6 * 3600 * 1000);
   setTimeout(autoJoin, 5 * 60 * 1000);
   setInterval(autoJoin, 6 * 3600 * 1000);
 }
@@ -116,10 +119,19 @@ async function switchAhead() {
   if (!settings.get("autoSwitch", true)) return;
   let mangas: Manga[];
   try { mangas = (await api.library()).mangas.nodes; } catch { return; }
-  for (const m of mangas) {
-    try {
+  for (const m of mangas) await switchOne(m);
+}
+
+const NEXT = 10;
+const busy = new Set<number>();
+
+/** Whether the title moved. */
+async function switchOne(m: Manga): Promise<boolean> {
+  if (busy.has(m.id)) return false;
+  busy.add(m.id);
+  try {
       const ids = await links.get(m.id);
-      if (!ids.length) continue;
+      if (!ids.length) return false;
       const current = (await api.manga(m.id)).manga;
       const own = plausibleLatest(current.chapters.nodes) ?? -1;
       const pending = current.chapters.nodes
@@ -147,18 +159,56 @@ async function switchAhead() {
           : c.chapters.filter((x) => x.chapterNumber >= 0 && x.chapterNumber <= c.latest).sort((a, b) => b.chapterNumber - a.chapterNumber)[0];
         if (await readable(test)) { best = c; break; }
       }
-      if (!best) continue;
+      if (!best) return false;
 
       await migrate(m.id, best.id);
       // The new chapters, and the ones the old source blocked, download from the new one
       const from = blocked ? pending!.chapterNumber : own + 0.0001;
       const moved = (await api.manga(best.id)).manga.chapters.nodes;
-      const unread = moved.filter((c) => !c.isRead && !c.isDownloaded && c.chapterNumber >= from && c.chapterNumber <= best!.latest).map((c) => c.id);
+      const inOrder = moved.filter((c) => !c.isRead && c.chapterNumber >= 0 && c.chapterNumber <= best!.latest)
+        .sort((a, b) => a.chapterNumber - b.chapterNumber);
+      // The next ones to read and the first of the new ones
+      const unread = [...new Set([...inOrder.slice(0, NEXT), ...inOrder.filter((c) => c.chapterNumber >= from).slice(0, NEXT)])]
+        .filter((c) => !c.isDownloaded).map((c) => c.id);
       if (unread.length) await api.download(unread).catch(() => {});
       notify(current.title, blocked
         ? `${current.source?.displayName ?? "A fonte"} bloqueou a leitura; trocado para ${best.name}`
-        : `Trocado para ${best.name}: ${unread.length} capítulo(s) novo(s)`);
+        : `Trocado para ${best.name}, até o capítulo ${best.latest.toLocaleString("pt-BR")}`);
       await wait(2000);
+      return true;
+  } catch { return false; /* next time */ } finally { busy.delete(m.id); }
+}
+
+/**
+ * Looks for each title in every source, joined or not, every 3 days. When one is ahead and has the same name, the title
+ * moves to it; if it doesn't let the chapters be read, nothing changes.
+ */
+async function lookElsewhere() {
+  if (!settings.get("autoSwitch", true)) return;
+  let mangas: Manga[];
+  try { mangas = (await api.library()).mangas.nodes; } catch { return; }
+  const key = "torii_elsewhere_checked";
+  const checked: Record<string, number> = JSON.parse(localStorage.getItem(key) ?? "{}");
+  const due = mangas.filter((m) => Date.now() - (checked[m.id] ?? 0) > 3 * 86400000).slice(0, 15);
+  for (const m of due) {
+    try {
+      const full = (await api.manga(m.id)).manga;
+      const own = plausibleLatest(full.chapters.nodes);
+      const before = await links.get(m.id);
+      const found: { id: number; title: string; latest: number }[] = [];
+      await findEverywhere(full.title, { skipSource: full.sourceId, description: full.description, reference: own,
+        onFound: (c) => c.latest != null && c.latest >= (own ?? -1) + 1 && !before.includes(c.manga.id) &&
+          !mangas.some((x) => x.id === c.manga.id) && found.push({ id: c.manga.id, title: c.manga.title, latest: c.latest }) });
+      checked[m.id] = Date.now();
+      localStorage.setItem(key, JSON.stringify(checked));
+      if (!found.length) continue;
+      if (!isKnown(full.title)) await lookUp(full);
+      const names = knownNames(full.title).map(words);
+      const added = found.filter((f) => names.some((n) => same(n, words(f.title)))).sort((a, b) => b.latest - a.latest).slice(0, 3).map((f) => f.id);
+      if (!added.length) continue;
+      await links.set(m.id, [...before, ...added]);
+      // They only stay joined when the title really moved
+      if (!(await switchOne(m))) await links.set(m.id, (await links.get(m.id)).filter((id) => !added.includes(id)));
     } catch { /* next time */ }
   }
 }

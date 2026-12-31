@@ -8,7 +8,7 @@
     <AssemblyName>Torii</AssemblyName>
     <RootNamespace>Torii</RootNamespace>
     <ApplicationIcon>..\assets\torii.ico</ApplicationIcon>
-    <Version>2.0.1</Version>
+    <Version>2.0.2</Version>
     <Product>Torii</Product>
     <Company>Lohan Lilson S. Lopes</Company>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>

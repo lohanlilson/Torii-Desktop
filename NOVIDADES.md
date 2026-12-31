@@ -1,5 +1,10 @@
 # Novidades do Torii para Windows
 
+## 2.0.2
+- Quando outra fonte tem capítulo novo, a obra passa para ela mesmo sem ter sido juntada antes
+- Na troca, o Torii baixa os próximos capítulos que faltam ler, até 10
+- Se a fonte bloquear a leitura ou o nome não bater com o da obra, nada muda
+
 ## 2.0.1
 - "Para você" mostra até seis fileiras de "Porque você lê", cada uma de uma obra diferente. Antes, quase nenhuma obra com nome em português gerava sugestões
 - Uma sugestão não se repete entre essas fileiras
