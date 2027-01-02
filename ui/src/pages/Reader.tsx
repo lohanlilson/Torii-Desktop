@@ -59,7 +59,11 @@ export default function Reader() {
     let p = 0;
     imgs.forEach((img, i) => { if (img.offsetTop <= mid) p = i; });
     if (p !== page) { setPage(p); api.setProgress(id, p).catch(() => {}); }
-    if (!markedRead.current && el.scrollTop + el.clientHeight >= el.scrollHeight - 200) {
+    // The end: most of the last page on screen, or past it
+    const last = imgs[imgs.length - 1];
+    const bottom = el.scrollTop + el.clientHeight;
+    const ended = last?.complete ? bottom >= last.offsetTop + last.offsetHeight / 2 : bottom >= el.scrollHeight - 200;
+    if (!markedRead.current && ended) {
       markedRead.current = true;
       api.setProgress(id, pages.length - 1, true).catch(() => {});
     }

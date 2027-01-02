@@ -458,6 +458,8 @@ internal sealed class SyncService
                 if (merged.Manga.TryGetValue(mk, out var mm) && mm.InLibrary) chapters[key] = c with { Pending = true };
                 continue;
             }
+            // Read here while this pass talked to the Drive: that's newer than [merged], and goes out on the next one
+            if (current.Chapters.TryGetValue(key, out var before) && !local.Value.SameState(before)) continue;
             if (local.Value.Read != c.Read || local.Value.Bookmark != c.Bookmark)
             {
                 var g = (c.Read, c.Bookmark);

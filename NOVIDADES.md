@@ -1,5 +1,9 @@
 # Novidades do Torii para Windows
 
+## 2.0.3
+- Corrigido: capítulo lido até o fim voltava como "faltando uma página". A sincronização com o Google podia desfazer a leitura terminada enquanto ela rodava
+- O capítulo também conta como lido quando a última página é curta, não carrega ou aparece só em parte
+
 ## 2.0.2
 - Quando outra fonte tem capítulo novo, a obra passa para ela mesmo sem ter sido juntada antes
 - Na troca, o Torii baixa os próximos capítulos que faltam ler, até 10
